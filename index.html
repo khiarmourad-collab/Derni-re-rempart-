@@ -1,16 +1,43 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#101620"><title>Billard algérien — C2.1 / A2Y / P2 / T1-T3</title><style>
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#101620"><title>Billard algérien — C2.1 / A2Y / P2 / T1-T3 / G3</title><style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101620;color:#e2e8f0;font:14px system-ui,sans-serif}main{width:100%;height:100vh;height:100dvh;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);display:flex;flex-direction:column}canvas{display:block;width:100%;height:0;flex:1;min-height:0;touch-action:none}header{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px;flex-shrink:0}button{font:600 12px system-ui;color:#e2e8f0;background:#253448;border:1px solid #53677d;border-radius:6px;padding:7px 9px}button[aria-pressed=true]{color:#101620;background:#26dacc;border-color:#26dacc}button:disabled{opacity:.55}#status{font-weight:700;font-size:12px}footer{flex-shrink:0;padding:4px 8px 6px;display:grid;grid-template-columns:1fr;gap:3px}progress{width:100%;height:5px;accent-color:#26dacc}small{font-size:10px;color:#bdc9d6;text-align:center}
 </style></head><body><main><header><span id="status" role="status">J1</span><div><button data-mode="T1" aria-pressed="true">T1 Élastique</button> <button data-mode="T3" aria-pressed="false">T3 Baguette</button></div><button id="reset">Rejouer</button></header><canvas id="plateau" aria-label="Plateau C2.1, deux palets et circulation antihoraire"></canvas><footer><progress id="power" max="1" value="0" aria-label="Puissance"></progress><small id="help">Tire le palet en arrière, puis relâche.</small></footer></main><script>
 const W=180,R=6,DT=1/240,MAX=285,DRAG=135,BOUNCE=.82,PULL=42;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const dot=(a,b)=>a.x*b.x+a.y*b.y;
+// Smooth, counterclockwise centerline between the outer rail and the flared obstacle.
+// The knots follow the C2.1 corridor; Catmull-Rom interpolation rounds transitions.
+function circuit(sy){
+ const knots=[[139.5,140],[139.5,92],[145,67],[147,45],[137,31],[115,27.5],[90,27.5],[65,27.5],[43,31],[33,45],[35,67],[40.5,92],[40.5,140],[40.5,188],[35,213],[33,235],[43,249],[65,252.5],[90,252.5],[115,252.5],[137,249],[147,235],[145,213],[139.5,188]].map(([x,y])=>({x,y:y*sy}));
+ const pts=[],n=knots.length;
+ for(let i=0;i<n;i++){
+   const a=knots[(i+n-1)%n],b=knots[i],c=knots[(i+1)%n],d=knots[(i+2)%n];
+   for(let j=0;j<12;j++){
+     const t=j/12,t2=t*t,t3=t2*t;
+     const f=k=>.5*(2*b[k]+(-a[k]+c[k])*t+(2*a[k]-5*b[k]+4*c[k]-d[k])*t2+(-a[k]+3*b[k]-3*c[k]+d[k])*t3);
+     pts.push({x:f('x'),y:f('y')});
+   }
+ }
+ return pts.map((a,i)=>{const b=pts[(i+1)%pts.length],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);return {a,dx,dy,len,ux:dx/len,uy:dy/len};});
+}
+function flow(p,g){
+ // Blend nearby projected tangents so that even at a corner the reference turns continuously.
+ const hits=[];let best=Infinity,nearest=null;
+ for(const s of g.circuit){
+   const t=clamp(((p.x-s.a.x)*s.dx+(p.y-s.a.y)*s.dy)/(s.len*s.len),0,1);
+   const d2=(p.x-s.a.x-t*s.dx)**2+(p.y-s.a.y-t*s.dy)**2;
+   hits.push({s,d2});if(d2<best){best=d2;nearest=s;}
+ }
+ let x=0,y=0;
+ for(const {s,d2} of hits){if(d2-best>650)continue;const w=Math.exp(-(d2-best)/100)*s.len;x+=s.ux*w;y+=s.uy*w;}
+ const n=Math.hypot(x,y);return n>1e-8?{x:x/n,y:y/n}:{x:nearest.ux,y:nearest.uy};
+}
 function geometry(H){
  const sy=H/280, q=(x,y)=>({x,y:y*sy});
- return {H,sy,left:7,right:173,top:7*sy,bottom:273*sy,
+ return {H,sy,circuit:circuit(sy),left:7,right:173,top:7*sy,bottom:273*sy,
  poly:[q(58,48),q(122,48),q(106,92),q(106,188),q(122,232),q(58,232),q(74,188),q(74,92)],
  start:[q(140,165),q(40,165)]};
 }
-function allowed(p,u,g){return u.x*(p.y-g.H/2)-u.y*(p.x-W/2)>1e-6;}
+function allowed(p,u,g){return dot(u,flow(p,g))>1e-6;}
 function wall(p,nx,ny,b){const v=p.vx*nx+p.vy*ny;if(v<0){p.vx-=(1+b)*v*nx;p.vy-=(1+b)*v*ny;}}
 function polygon(p,poly){
  let inside=false,best=Infinity,closest=null,edge=null;
@@ -79,7 +106,7 @@ function draw(){
  ctx.beginPath();g.poly.forEach((v,i)=>i?ctx.lineTo(v.x,v.y):ctx.moveTo(v.x,v.y));ctx.closePath();ctx.fillStyle='#8095ad';ctx.fill();ctx.strokeStyle='#aab9ca';ctx.lineWidth=.8;ctx.stroke();
  arrow(90,22,Math.PI);arrow(27,140,Math.PI/2);arrow(90,258,0);arrow(153,140,-Math.PI/2);
  let a=p[turn];
- if(gesture&&gesture.u){let s=gesture,u=s.u,valid=allowed(a,u,g)&&!(shots===0&&s.power>.035&&trial(a,p[1-turn],u,s.power,g)==='hit');ctx.setLineDash([2,3]);line([[a.x+u.x*(R+2),a.y+u.y*(R+2)],[a.x+u.x*(R+14+s.power*22),a.y+u.y*(R+14+s.power*22)]],valid?'#ffffffcc':'#ff829b',1.2);ctx.setLineDash([]);
+ if(gesture&&gesture.u){let s=gesture,u=s.u,f=flow(a,g),angle=Math.atan2(f.y,f.x),rr=19;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.arc(a.x,a.y,rr,angle-Math.PI/2,angle+Math.PI/2);ctx.closePath();ctx.fillStyle='#26dacc24';ctx.fill();ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.arc(a.x,a.y,rr,angle+Math.PI/2,angle+3*Math.PI/2);ctx.closePath();ctx.fillStyle='#ff597b24';ctx.fill();ctx.beginPath();ctx.moveTo(a.x-Math.sin(angle)*rr,a.y+Math.cos(angle)*rr);ctx.lineTo(a.x+Math.sin(angle)*rr,a.y-Math.cos(angle)*rr);ctx.strokeStyle='#e2e8f080';ctx.lineWidth=.6;ctx.stroke();let valid=allowed(a,u,g)&&!(shots===0&&s.power>.035&&trial(a,p[1-turn],u,s.power,g)==='hit');ctx.setLineDash([2,3]);line([[a.x+u.x*(R+2),a.y+u.y*(R+2)],[a.x+u.x*(R+14+s.power*22),a.y+u.y*(R+14+s.power*22)]],valid?'#ffffffcc':'#ff829b',1.2);ctx.setLineDash([]);
  if(mode==='T1')line([[a.x,a.y],[a.x-u.x*PULL*s.power,a.y-u.y*PULL*s.power]],colors[turn]+'99',1.2);
  else {let back=s.locked?Math.max(R+1,s.back||s.maxBack):R+3+s.power*PULL;ctx.save();ctx.translate(a.x-u.x*back,a.y-u.y*back);ctx.rotate(Math.atan2(u.y,u.x));ctx.fillStyle='#c69d6b';ctx.fillRect(-28,-1.7,28,3.4);ctx.fillStyle='#f0e2d2';ctx.fillRect(-3,-1.7,3,3.4);ctx.restore();}
  }
