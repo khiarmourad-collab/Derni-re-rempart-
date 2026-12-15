@@ -1,17 +1,24 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#101620"><title>Billard algérien — C2.1 / A2Y / P2 / T1-T3 / Z4</title><style>
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#101620"><title>Billard algérien — C2.1 / A2Y / P2 / T1-T3 / H1</title><style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101620;color:#e2e8f0;font:14px system-ui,sans-serif}main{width:100%;height:100vh;height:100dvh;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);display:flex;flex-direction:column}canvas{display:block;width:100%;height:0;flex:1;min-height:0;touch-action:none}header{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px;flex-shrink:0}button{font:600 12px system-ui;color:#e2e8f0;background:#253448;border:1px solid #53677d;border-radius:6px;padding:7px 9px}button[aria-pressed=true]{color:#101620;background:#26dacc;border-color:#26dacc}button:disabled{opacity:.55}#status{font-weight:700;font-size:12px}footer{flex-shrink:0;padding:4px 8px 6px;display:grid;grid-template-columns:1fr;gap:3px}progress{width:100%;height:5px;accent-color:#26dacc}small{font-size:10px;color:#bdc9d6;text-align:center}
 </style></head><body><main><header><span id="status" role="status">J1</span><div><button data-mode="T1" aria-pressed="true">T1 Élastique</button> <button data-mode="T3" aria-pressed="false">T3 Baguette</button></div><button id="reset">Rejouer</button></header><canvas id="plateau" aria-label="Plateau C2.1, deux palets et circulation antihoraire"></canvas><footer><progress id="power" max="1" value="0" aria-label="Puissance"></progress><small id="help">Tire le palet en arrière, puis relâche.</small></footer></main><script>
 const W=180,R=6,DT=1/240,MAX=285,DRAG=135,BOUNCE=.82,PULL=42;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const dot=(a,b)=>a.x*b.x+a.y*b.y;
-// Four fixed circulation zones. Their boundaries follow the top and bottom of the obstacle.
+// Four zones; the upper and lower boundaries coincide with the ends of the obstacle.
 function zone(p,g){
  if(p.y<48*g.sy)return 'haut';
  if(p.y>232*g.sy)return 'bas';
  return p.x<W/2?'gauche':'droite';
 }
-const directions={haut:{x:-1,y:0},gauche:{x:0,y:1},bas:{x:1,y:0},droite:{x:0,y:-1}};
-function flow(p,g){return directions[zone(p,g)];}
+// H1: fixed tangents along the sides; local counterclockwise tangents around the two ends.
+function flow(p,g){
+ const z=zone(p,g);
+ if(z==='gauche')return {x:0,y:1};
+ if(z==='droite')return {x:0,y:-1};
+ const cx=W/2,cy=(z==='haut'?48:232)*g.sy;
+ const dx=p.x-cx,dy=p.y-cy,n=Math.hypot(dx,dy);
+ return n>1e-8?{x:dy/n,y:-dx/n}:(z==='haut'?{x:-1,y:0}:{x:1,y:0});
+}
 function geometry(H){
  const sy=H/280, q=(x,y)=>({x,y:y*sy});
  return {H,sy,left:7,right:173,top:7*sy,bottom:273*sy,
