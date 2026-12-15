@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101620">
-  <title>Billard algérien — C2.1</title>
+  <title>Billard algérien — C2.1 / A2Y</title>
   <style>
     * { box-sizing: border-box; }
     html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #101620; }
@@ -18,7 +18,7 @@
 </head>
 <body>
   <main>
-    <svg id="plateau" viewBox="0 0 180 280" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Plateau C2.1, obstacle central évasé, circulation antihoraire">
+    <svg id="plateau" viewBox="0 0 180 280" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Plateau C2.1, obstacle central évasé, circulation antihoraire, deux petits palets opposés sur les côtés">
       <rect width="180" height="280" rx="4" fill="#8095ad"/>
       <rect x="7" y="7" width="166" height="266" fill="#253448"/>
       <path d="M58 48 H122 L106 92 V188 L122 232 H58 L74 188 V92 Z" fill="#8095ad" stroke="#aab9ca"/>
@@ -28,7 +28,37 @@
         <path d="M78 258 H102 L96 252 M102 258 L96 264"/>
         <path d="M153 152 V128 L147 134 M153 128 L159 134"/>
       </g>
+      <g transform="translate(40 140)">
+        <g class="palet">
+          <circle cy="1.05" r="6" fill="#101620" opacity=".8"/>
+          <circle r="6" fill="#26dacc" stroke="#ffffff70" stroke-width=".52"/>
+          <circle r="4.17" fill="none" stroke="#00000040" stroke-width=".52"/>
+          <path d="M-3.91 -3.13 Q-2.09 -5.48 1.30 -4.96" fill="none" stroke="#ffffff90" stroke-width=".65" stroke-linecap="round"/>
+        </g>
+      </g>
+      <g transform="translate(140 140)">
+        <g class="palet">
+          <circle cy="1.05" r="6" fill="#101620" opacity=".8"/>
+          <circle r="6" fill="#ff597b" stroke="#ffffff70" stroke-width=".52"/>
+          <circle r="4.17" fill="none" stroke="#00000040" stroke-width=".52"/>
+          <path d="M-3.91 -3.13 Q-2.09 -5.48 1.30 -4.96" fill="none" stroke="#ffffff90" stroke-width=".65" stroke-linecap="round"/>
+        </g>
+      </g>
     </svg>
   </main>
+  <script>
+    // Keep circular pucks even when the board fills different portrait proportions.
+    const board = document.getElementById('plateau');
+    function sizePucks() {
+      const { width, height } = board.getBoundingClientRect();
+      if (!width || !height) return;
+      const sx = width / 180, sy = height / 280;
+      document.querySelectorAll('.palet').forEach(puck => {
+        puck.setAttribute('transform', 'scale(1 ' + (sx / sy) + ')');
+      });
+    }
+    sizePucks();
+    new ResizeObserver(sizePucks).observe(board);
+  </script>
 </body>
 </html>
