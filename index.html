@@ -4,28 +4,31 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101620">
-  <title>Billard algérien — Base 0</title>
+  <title>Billard algérien — C2.1</title>
   <style>
     * { box-sizing: border-box; }
     html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #101620; }
     main {
-      width: 100%;
-      height: 100vh;
-      height: 100dvh;
-      padding-top: env(safe-area-inset-top, 0px);
-      padding-bottom: env(safe-area-inset-bottom, 0px);
-      display: flex;
-      touch-action: none;
+      width: 100%; height: 100vh; height: 100dvh;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+      display: flex; touch-action: none;
     }
-    #plateau {
-      flex: 1;
-      min-width: 0;
-      min-height: 0;
-      background: #253448;
-    }
+    #plateau { flex: 1; min-width: 0; min-height: 0; width: 100%; height: 100%; display: block; }
   </style>
 </head>
 <body>
-  <main><div id="plateau" role="img" aria-label="Surface de jeu vierge"></div></main>
+  <main>
+    <svg id="plateau" viewBox="0 0 180 280" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Plateau C2.1, obstacle central évasé, circulation antihoraire">
+      <rect width="180" height="280" rx="4" fill="#8095ad"/>
+      <rect x="7" y="7" width="166" height="266" fill="#253448"/>
+      <path d="M58 48 H122 L106 92 V188 L122 232 H58 L74 188 V92 Z" fill="#8095ad" stroke="#aab9ca"/>
+      <g stroke="#c3cfda" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity=".6">
+        <path d="M102 22 H78 L84 16 M78 22 L84 28"/>
+        <path d="M27 128 V152 L21 146 M27 152 L33 146"/>
+        <path d="M78 258 H102 L96 252 M102 258 L96 264"/>
+        <path d="M153 152 V128 L147 134 M153 128 L159 134"/>
+      </g>
+    </svg>
+  </main>
 </body>
 </html>
