@@ -21,10 +21,6 @@ canvas:active{cursor:grabbing}
 .dock .reset-icon{font-size:27px;font-weight:400;line-height:1;transform:translateY(-1px)}
 .eye-icon{display:inline-block;width:19px;height:12px;border:1.6px solid currentColor;border-radius:70% 15% 70% 15%;transform:rotate(45deg);position:relative}
 .eye-icon:after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:5px;height:5px;border:1.3px solid currentColor;border-radius:50%}
-.speaker-icon{width:22px;height:22px;position:relative;display:block}
-.speaker-icon:before{content:"";position:absolute;left:2px;top:5px;width:13px;height:12px;background:currentColor;clip-path:polygon(0 28%,35% 28%,100% 0,100% 100%,35% 72%,0 72%)}
-.speaker-icon:after{content:"";position:absolute;width:8px;height:13px;top:4.5px;right:0;border-right:1.7px solid currentColor;border-radius:50%}
-#sound-toggle[aria-pressed=true] .speaker-icon:after{content:"×";border:0;width:8px;height:16px;top:2px;right:-2px;line-height:16px;font-size:16px;font-weight:600}
 .win{bottom:max(86px,calc(env(safe-area-inset-bottom) + 80px))}
 </style></head>
 <body><main>
@@ -33,7 +29,6 @@ canvas:active{cursor:grabbing}
 <nav class="dock" aria-label="Commandes de jeu">
 <button id="restart" title="Recommencer" aria-label="Recommencer"><span class="reset-icon" aria-hidden="true">↻</span></button>
 <button id="test-toggle" title="Voir la bille (test)" aria-label="Voir la bille (test)" aria-pressed="false"><span class="eye-icon" aria-hidden="true"></span></button>
-<button id="sound-toggle" title="Couper le son" aria-label="Couper le son" aria-pressed="false"><span class="speaker-icon" aria-hidden="true"></span></button>
 </nav>
 </main>
 <script>
@@ -73,7 +68,7 @@ function move(dt){
  if(ball.s>=len){arrive(ball.b,ball.a,ball.v,g)}else if(ball.s<0){arrive(ball.a,ball.b,-ball.v,g)}
 }
 function unlock(){if(!hasSound)return;try{if(!audioCtx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;audioCtx=new AC();let buf=audioCtx.createBuffer(1,audioCtx.sampleRate*2,audioCtx.sampleRate),d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1);noiseSource=audioCtx.createBufferSource();noiseSource.buffer=buf;noiseSource.loop=true;let lp=audioCtx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=450;noiseGain=audioCtx.createGain();noiseGain.gain.value=0;noiseSource.connect(lp);lp.connect(noiseGain);pan=audioCtx.createStereoPanner?audioCtx.createStereoPanner():null;if(pan){noiseGain.connect(pan);pan.connect(audioCtx.destination)}else noiseGain.connect(audioCtx.destination);noiseSource.start()}if(audioCtx.state==='suspended')audioCtx.resume().catch(()=>{});}catch{}}
-function impact(v){if(v<.18||Date.now()-lastClick<90)return;lastClick=Date.now();if(navigator.vibrate)navigator.vibrate(Math.round(clamp(v*18,8,35)));if(!hasSound||!audioCtx)return;try{let t=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='triangle';o.frequency.setValueAtTime(360+v*110,t);o.frequency.exponentialRampToValueAtTime(90,t+.08);g.gain.setValueAtTime(clamp(v*.025,.006,.06),t);g.gain.exponentialRampToValueAtTime(.0001,t+.11);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(t+.12)}catch{}}
+function impact(v){if(v<.18||Date.now()-lastClick<90)return;lastClick=Date.now();if(navigator.vibrate)navigator.vibrate(Math.round(clamp(v*18,8,35)));if(!hasSound||!audioCtx)return;try{let t=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='triangle';o.frequency.setValueAtTime(360+v*110,t);o.frequency.exponentialRampToValueAtTime(90,t+.08);g.gain.setValueAtTime(clamp(v*.05,.01,.115),t);g.gain.exponentialRampToValueAtTime(.0001,t+.11);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(t+.12)}catch{}}
 function success(){impact(2);$('win').hidden=false}
 function format(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0')}
 function updateText(){}
@@ -161,12 +156,10 @@ canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercan
 window.addEventListener('keydown',e=>{let m={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[1,-1],ArrowRight:[1,1],q:[2,-1],e:[2,1]};if(m[e.key]){e.preventDefault();manual=mm(rot(m[e.key][0],m[e.key][1]*.13),manual);engage()}else if(e.key==='r')reset()});
 function updateControls(){
  $('test-toggle').setAttribute('aria-pressed',String(debug));let testLabel=debug?'Rendre les tuyaux opaques':'Voir la bille (test)';$('test-toggle').setAttribute('aria-label',testLabel);$('test-toggle').title=testLabel;
- $('sound-toggle').setAttribute('aria-pressed',String(!hasSound));let soundLabel=hasSound?'Couper le son':'Activer le son';$('sound-toggle').setAttribute('aria-label',soundLabel);$('sound-toggle').title=soundLabel;
 }
 $('restart').addEventListener('click',()=>{reset();unlock()});
 $('test-toggle').addEventListener('click',()=>{debug=!debug;updateControls()});
-$('sound-toggle').addEventListener('click',()=>{hasSound=!hasSound;if(hasSound)unlock();else if(noiseGain)noiseGain.gain.value=0;updateControls()});
 updateControls();
-let last=performance.now();function frame(t){let dt=Math.min(.05,(t-last)/1000);last=t;if(started&&!won)elapsed+=dt;for(let i=0;i<4;i++)move(dt/4);if(noiseGain&&audioCtx){noiseGain.gain.setTargetAtTime(hasSound&&started&&!won?clamp(speed()*.025,0,.065):0,audioCtx.currentTime,.045);if(pan)pan.pan.setTargetAtTime(clamp(world(position())[0]*.75,-1,1),audioCtx.currentTime,.06)}updateText();draw();requestAnimationFrame(frame)}requestAnimationFrame(frame);
+let last=performance.now();function frame(t){let dt=Math.min(.05,(t-last)/1000);last=t;if(started&&!won)elapsed+=dt;for(let i=0;i<4;i++)move(dt/4);if(noiseGain&&audioCtx){noiseGain.gain.setTargetAtTime(hasSound&&started&&!won?clamp(speed()*.055,0,.115):0,audioCtx.currentTime,.045);if(pan)pan.pan.setTargetAtTime(clamp(world(position())[0]*.75,-1,1),audioCtx.currentTime,.06)}updateText();draw();requestAnimationFrame(frame)}requestAnimationFrame(frame);
 </script>
 </body></html>
