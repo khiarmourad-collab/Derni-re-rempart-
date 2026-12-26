@@ -4,36 +4,20 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#111720"><title>Labyrinthe invisible — prototype</title>
 <style>
-*{box-sizing:border-box} :root{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#f4f6f7;background:#111720;font-synthesis:none;--panel:#1b2530;--line:#34414b;--green:#99e6bd}
-body{margin:0;min-height:100dvh;background:radial-gradient(ellipse at 50% 40%,#29353f 0%,#111720 72%);overscroll-behavior:none}
-main{width:min(100%,520px);margin:auto;min-height:100dvh;padding:max(17px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
-header{display:flex;justify-content:space-between;align-items:center;gap:12px} h1{font-size:clamp(20px,5vw,27px);line-height:1.04;font-weight:730;margin:0;letter-spacing:-.7px} .subtitle{color:#a7b3bd;font-size:12px;margin:6px 0 0}.time{font-size:21px;font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:.5px}
-.stage{flex:1;min-height:245px;max-height:440px;position:relative;display:grid;place-items:stretch}
-canvas{display:block;width:100%;height:100%;min-height:245px;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
-.legend{display:flex;gap:18px;justify-content:center;align-items:center;font-size:12px;color:#cbd2d8}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}.entry{background:#ffbb70}.exit{background:#86e2bd}.white{background:#e8edf0}
-.status{background:#1b2530;border:1px solid #354450;border-radius:12px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;font-weight:650;color:#d9e3e7}.status strong{color:var(--green);font-size:12px;font-weight:600}.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.axis{border:1px solid var(--line);border-radius:14px;padding:9px 5px 10px;background:#1a222b;display:grid;gap:7px}.axis>span{text-align:center;color:#aab8c3;font-size:11px;font-weight:650}.pair{display:flex;gap:4px;padding:0 2px}.pair button{flex:1;min-width:0;height:44px;font-size:23px;font-weight:500;line-height:1;border-radius:9px}
-button{color:#ecf0f3;background:#293744;border:1px solid #43515c;border-radius:12px;font:inherit;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-tap-highlight-color:transparent;transition:background .12s,transform .12s}button:active{background:#456071;transform:scale(.97)}button:focus-visible{outline:2px solid #93e8c1;outline-offset:3px}button[aria-pressed=true]{background:#24483d;border-color:#76cfa9;color:#b9f4d8}
-.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.actions button{min-height:45px;padding:8px 9px;font-size:13px;font-weight:650}.actions button.sensor{grid-column:span 2;background:#a3e6c6;color:#122b23;border-color:transparent;font-size:14px} .actions button.sensor[aria-pressed=true]{background:#24483d;color:#b9f4d8;border:1px solid #76cfa9} .foot{font-size:11px;color:#b4c0c8;text-align:center;line-height:1.4;margin:0}
-.win{position:absolute;inset:30% 8% auto;border:1px solid #a3e6c6;border-radius:18px;background:#142b25ee;padding:24px;text-align:center;box-shadow:0 14px 60px #0009;z-index:2}.win h2{margin:0 0 10px;font-size:25px}.win p{margin:0 0 15px;color:#bee6d4}.win button{padding:10px 20px;background:#a3e6c6;color:#142b25;font-weight:700}
-@media(min-height:780px){main{gap:16px;padding-top:max(24px,env(safe-area-inset-top))}.stage{min-height:350px}.axis{padding:12px 6px}.pair button{height:52px}}@media(max-height:680px){main{gap:7px;padding-top:10px}.stage,canvas{min-height:200px}h1{font-size:20px}.foot{font-size:10px}.actions button{min-height:39px}.pair button{height:39px}}
-</style>
-</head>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:#111720;font-family:system-ui,-apple-system,sans-serif}
+body{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 43%,#29353f 0%,#111720 75%);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+main{width:100%;height:100%;height:100dvh;position:relative;display:grid;place-items:stretch}
+canvas{display:block;width:100%;height:100%;min-height:0;touch-action:none;cursor:grab;outline:none}
+canvas:active{cursor:grabbing}
+.win{pointer-events:none;position:absolute;bottom:max(28px,calc(env(safe-area-inset-bottom) + 18px));left:0;right:0;text-align:center;color:#e5fff2;text-shadow:0 2px 12px #111720}
+.win strong{display:block;font-size:22px;font-weight:650}.win span{display:block;font-size:13px;margin-top:8px;color:#b9d1c7}
+[hidden]{display:none!important}
+</style></head>
 <body><main>
-<header><div><h1>Labyrinthe invisible</h1><p class="subtitle">Prototype 02 · Le circuit</p></div><div class="time" id="time">00:00</div></header>
-<section class="stage"><canvas id="cube" aria-label="Réseau de tuyaux en trois dimensions. Faites glisser pour le tourner." role="img"></canvas><div class="win" id="win" hidden><h2>Bille libérée !</h2><p id="winTime"></p><button id="again">Rejouer</button></div></section>
-<div class="legend"><span><i class="dot entry"></i>Entrée</span><span><i class="dot exit"></i>Sortie</span></div>
-<div class="status"><span id="status" role="status">Bille immobile</span><strong id="sensorStatus">Rotation manuelle</strong></div>
-<div class="controls" aria-label="Rotation sur trois axes">
-<div class="axis"><span>HAUT / BAS</span><div class="pair"><button data-axis="0" data-dir="-1" aria-label="Basculer vers le haut">↑</button><button data-axis="0" data-dir="1" aria-label="Basculer vers le bas">↓</button></div></div>
-<div class="axis"><span>GAUCHE / DROITE</span><div class="pair"><button data-axis="1" data-dir="-1" aria-label="Tourner à gauche">←</button><button data-axis="1" data-dir="1" aria-label="Tourner à droite">→</button></div></div>
-<div class="axis"><span>ROTATION</span><div class="pair"><button data-axis="2" data-dir="-1" aria-label="Rotation antihoraire">↶</button><button data-axis="2" data-dir="1" aria-label="Rotation horaire">↷</button></div></div>
-</div>
-<div class="actions">
-<button class="sensor" id="sensor" aria-pressed="false">Activer les mouvements du téléphone</button>
-<button id="transparent" aria-pressed="false">Voir la bille (test)</button><button id="reset">Recommencer</button>
-<button id="sound" aria-pressed="true">Son activé</button><button id="recenter">Recentrer</button>
-</div>
-<p class="foot">Inclinez, tournez et écoutez la bille. Faites-la sortir par l'ouverture verte.</p></main>
+<canvas id="cube" aria-label="Circuit de tuyaux opaques. Faites glisser un doigt pour le faire pivoter." role="img"></canvas>
+<div class="win" id="win" hidden aria-live="polite"><strong>Bille libérée !</strong><span>Deux touchers pour recommencer</span></div>
+</main>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -46,14 +30,14 @@ function rot(a,t){const c=Math.cos(t),s=Math.sin(t);return a===0?[1,0,0,0,c,-s,0
 const N=[[0,-1,0],[0,-.55,0],[.55,-.55,0],[.55,-.55,.55],[.55,.10,.55],[-.50,.10,.55],[-.50,.10,-.50],[-.50,.57,-.50],[.10,.57,-.50],[.10,1,-.50],[-.60,-.55,0],[-.60,-.55,-.55],[.55,.10,-.40],[.85,.10,-.40],[-.50,-.29,-.50],[-.50,.10,.88],[.10,.57,.45],[.10,.86,.45]];
 const E=[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,8],[8,9],[1,10],[10,11],[4,12],[12,13],[6,14],[5,15],[8,16],[16,17]];
 const adj=N.map(()=>[]);E.forEach(([a,b])=>{adj[a].push(b);adj[b].push(a)});
-const camera=mm(rot(0,-.29),rot(1,-.45));let manual=I(),relative=I(),sensorOn=false,sensorRef=null,sensorLast=null,sensorReceived=false,sensorError="",sensorWaitAt=0,debug=false,drag=null,held=null,started=false,won=false,elapsed=0,hasSound=true,clock=0,active=false;
+const initialOrientation=()=>mm(rot(0,-.29),rot(1,-.45));let manual=initialOrientation(),debug=new URLSearchParams(location.search).has('test'),drag=null,started=false,won=false,elapsed=0,hasSound=true,clock=0;
 let ball={a:0,b:1,s:.07,v:0,node:null,prev:null}, audioCtx=null,noiseGain=null,pan=null,noiseSource=null,lastClick=0;
-function orient(){return mm(relative,manual)}
+function orient(){return manual}
 function gravity(){return mv(tr(orient()),[0,1,0])}
 function position(){if(ball.node!==null)return N[ball.node];let a=N[ball.a],b=N[ball.b];return add(a,sc(unit(sub(b,a)),ball.s))}
 function speed(){return ball.node!==null?0:Math.abs(ball.v)}
 function engage(){if(!started&&!won)started=true;unlock()}
-function reset(){ball={a:0,b:1,s:.07,v:0,node:null,prev:null};manual=I();relative=I();sensorRef=sensorLast;won=false;started=false;elapsed=0;clock=0;$('win').hidden=true;updateText()}
+function reset(){ball={a:0,b:1,s:.07,v:0,node:null,prev:null};manual=initialOrientation();won=false;started=false;elapsed=0;clock=0;$('win').hidden=true;updateText()}
 function choose(node,g,previous,incoming=0){let best=-1,score=.09;for(const b of adj[node]){if(node===0&&b!==1)continue;const dir=unit(sub(N[b],N[node]));const force=dot(dir,g);let val=force+(b===previous?-.025:0);if(previous!==null&&b!==previous&&incoming>.12){let old=unit(sub(N[node],N[previous]));val+=Math.max(0,dot(dir,old))*.23*incoming;}if(val>score){best=b;score=val}}return best}
 function arrive(node,from,v,g){
  if(node===9){won=true;ball={node:9,a:9,b:9,s:0,v:0,prev:from};success();return}
@@ -72,9 +56,9 @@ function move(dt){
 }
 function unlock(){if(!hasSound)return;try{if(!audioCtx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;audioCtx=new AC();let buf=audioCtx.createBuffer(1,audioCtx.sampleRate*2,audioCtx.sampleRate),d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1);noiseSource=audioCtx.createBufferSource();noiseSource.buffer=buf;noiseSource.loop=true;let lp=audioCtx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=450;noiseGain=audioCtx.createGain();noiseGain.gain.value=0;noiseSource.connect(lp);lp.connect(noiseGain);pan=audioCtx.createStereoPanner?audioCtx.createStereoPanner():null;if(pan){noiseGain.connect(pan);pan.connect(audioCtx.destination)}else noiseGain.connect(audioCtx.destination);noiseSource.start()}if(audioCtx.state==='suspended')audioCtx.resume().catch(()=>{});}catch{}}
 function impact(v){if(v<.18||Date.now()-lastClick<90)return;lastClick=Date.now();if(navigator.vibrate)navigator.vibrate(Math.round(clamp(v*18,8,35)));if(!hasSound||!audioCtx)return;try{let t=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='triangle';o.frequency.setValueAtTime(360+v*110,t);o.frequency.exponentialRampToValueAtTime(90,t+.08);g.gain.setValueAtTime(clamp(v*.025,.006,.06),t);g.gain.exponentialRampToValueAtTime(.0001,t+.11);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(t+.12)}catch{}}
-function success(){impact(2);$('winTime').textContent='Temps : '+format(elapsed);$('win').hidden=false}
+function success(){impact(2);$('win').hidden=false}
 function format(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0')}
-function updateText(){$('time').textContent=format(elapsed);let v=speed();const state=won?'Bille sortie':!started?'Bille prête':v>.09?'Bille en mouvement':'Bille immobile';if($('status').textContent!==state)$('status').textContent=state;$('sensorStatus').textContent=sensorError||(sensorOn?(sensorReceived?'Mouvements actifs':(performance.now()-sensorWaitAt>1800?'Capteur non détecté':'En attente du capteur')):'Rotation manuelle')}
+function updateText(){}
 let W=320,H=320,D=1;function resize(){const r=canvas.getBoundingClientRect();D=Math.min(2,window.devicePixelRatio||1);W=r.width;H=r.height;canvas.width=Math.round(W*D);canvas.height=Math.round(H*D);ctx.setTransform(D,0,0,D,0,0)}new ResizeObserver(resize).observe(canvas);resize();
 let view=I(),scale=1;
 function world(p){return mv(view,p)}
@@ -107,7 +91,7 @@ function port(i){
  poly(outer,c,'#30434a',1);poly(inner,'#080e13','#33454d',1.2);
 }
 function draw(){
- view=mm(camera,orient());scale=Math.min(W,H)*.34;ctx.clearRect(0,0,W,H);
+ view=orient();scale=Math.min(W,H)*.39;ctx.clearRect(0,0,W,H);
  const gradient=ctx.createRadialGradient(W/2,H*.76,0,W/2,H*.76,W*.44);gradient.addColorStop(0,'#0005');gradient.addColorStop(1,'#0000');ctx.fillStyle=gradient;ctx.fillRect(0,0,W,H);
  if(!debug){
    // Sort small opaque pipe segments and their junctions by depth so crossings read naturally.
@@ -122,18 +106,41 @@ function draw(){
    let p=proj(position()),r=scale*.065*5/(5-p[2]),g=ctx.createRadialGradient(p[0]-r*.3,p[1]-r*.4,0,p[0],p[1],r);g.addColorStop(0,'#fff');g.addColorStop(.7,'#b3c5d3');g.addColorStop(1,'#596a7b');ctx.beginPath();ctx.arc(p[0],p[1],r,0,Math.PI*2);ctx.fillStyle=g;ctx.fill();ctx.strokeStyle='#fff9';ctx.lineWidth=1;ctx.stroke();ctx.lineCap='butt';
  }
 }
-function rotate(a,d){manual=mm(rot(a,d),manual);engage()}
-function pointerRelease(){held=null;drag=null}
-document.querySelectorAll('[data-axis]').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);held={axis:+b.dataset.axis,dir:+b.dataset.dir};rotate(held.axis,held.dir*.08)});b.addEventListener('pointerup',pointerRelease);b.addEventListener('pointercancel',pointerRelease);b.addEventListener('lostpointercapture',pointerRelease);b.addEventListener('click',e=>{if(e.detail===0)rotate(+b.dataset.axis,+b.dataset.dir*Math.PI/12)})});
-canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY};engage()});canvas.addEventListener('pointermove',e=>{if(!drag)return;let dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag={x:e.clientX,y:e.clientY};manual=mm(rot(1,dx*.010),mm(rot(0,-dy*.010),manual))});canvas.addEventListener('pointerup',pointerRelease);canvas.addEventListener('pointercancel',pointerRelease);
-function sensorMatrix(e){const q=Math.PI/180;return mm(rot(2,(e.alpha||0)*q),mm(rot(0,(e.beta||0)*q),rot(1,(e.gamma||0)*q)))}
-function handleSensor(e){if(!sensorOn||e.beta===null||e.gamma===null)return;sensorReceived=true;sensorLast=sensorMatrix(e);if(!sensorRef)sensorRef=sensorLast;relative=mm(tr(sensorRef),sensorLast)}
-$('sensor').addEventListener('click',async()=>{if(sensorOn){manual=orient();sensorOn=false;sensorError='';sensorReceived=false;relative=I();window.removeEventListener('deviceorientation',handleSensor);$('sensor').setAttribute('aria-pressed','false');$('sensor').textContent='Activer les mouvements du téléphone';return}
-try{sensorError='';if(!window.DeviceOrientationEvent)throw Error('Capteur indisponible');if(typeof DeviceOrientationEvent.requestPermission==='function'&&await DeviceOrientationEvent.requestPermission()!=='granted')throw Error('Autorisation refusée');sensorOn=true;sensorReceived=false;sensorWaitAt=performance.now();sensorRef=null;relative=I();window.addEventListener('deviceorientation',handleSensor);$('sensor').setAttribute('aria-pressed','true');$('sensor').textContent='Désactiver les mouvements';engage();}catch(e){sensorError=e.message;setTimeout(()=>{sensorError='';updateText()},3000)}});
-$('transparent').onclick=()=>{debug=!debug;$('transparent').setAttribute('aria-pressed',String(debug));$('transparent').textContent=debug?'Rendre les tuyaux opaques':'Voir la bille (test)'};
-$('sound').onclick=()=>{hasSound=!hasSound;$('sound').setAttribute('aria-pressed',String(hasSound));$('sound').textContent=hasSound?'Son activé':'Son coupé';if(hasSound)unlock();else if(noiseGain)noiseGain.gain.value=0};
-$('reset').onclick=reset;$('again').onclick=reset;$('recenter').onclick=()=>{manual=I();relative=I();sensorRef=sensorLast};
-window.addEventListener('keydown',e=>{let m={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[1,-1],ArrowRight:[1,1],q:[2,-1],e:[2,1]};if(m[e.key]){e.preventDefault();rotate(m[e.key][0],m[e.key][1]*.13)}});
-let last=performance.now();function frame(t){let dt=Math.min(.05,(t-last)/1000);last=t;if(held)rotate(held.axis,held.dir*dt*1.72);if(started&&!won)elapsed+=dt;for(let i=0;i<4;i++)move(dt/4);if(noiseGain&&audioCtx){noiseGain.gain.setTargetAtTime(hasSound&&started&&!won?clamp(speed()*.025,0,.065):0,audioCtx.currentTime,.045);if(pan)pan.pan.setTargetAtTime(clamp(world(position())[0]*.75,-1,1),audioCtx.currentTime,.06)}updateText();draw();requestAnimationFrame(frame)}requestAnimationFrame(frame);
+// A virtual trackball maps each finger position to a point on a sphere.
+function trackball(x,y){
+ const rect=canvas.getBoundingClientRect(),r=Math.max(40,Math.min(rect.width,rect.height)*.40);
+ const X=(x-rect.left-rect.width/2)/r,Y=(y-rect.top-rect.height/2)/r,d=X*X+Y*Y;
+ const Z=d<=.5?Math.sqrt(1-d):.5/Math.sqrt(d);
+ return unit([X,Y,Z]);
+}
+function fromAxisAngle(axis,angle){
+ const [x,y,z]=axis,c=Math.cos(angle),ss=Math.sin(angle),t=1-c;
+ return [t*x*x+c,t*x*y-ss*z,t*x*z+ss*y,t*x*y+ss*z,t*y*y+c,t*y*z-ss*x,t*x*z-ss*y,t*y*z+ss*x,t*z*z+c];
+}
+let lastTapAt=0,lastTapPoint=null;
+canvas.addEventListener('pointerdown',e=>{
+ if(drag||!e.isPrimary||(e.pointerType==='mouse'&&e.button!==0))return;
+ e.preventDefault();canvas.setPointerCapture(e.pointerId);
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,moved:false};unlock();
+});
+canvas.addEventListener('pointermove',e=>{
+ if(!drag||drag.id!==e.pointerId||won)return;
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y,delta=Math.hypot(dx,dy);
+ if(delta<2.2)return;
+ // Discard implausible single-event teleports from faulty touchscreens.
+ if(delta>Math.min(W,H)*.7){drag.x=e.clientX;drag.y=e.clientY;drag.moved=true;return}
+ const p=trackball(drag.x,drag.y),q=trackball(e.clientX,e.clientY),axis=cross(p,q),n=norm(axis);
+ if(n>1e-5){const angle=Math.atan2(n,clamp(dot(p,q),-1,1));manual=mm(fromAxisAngle(sc(axis,1/n),angle),manual);engage()}
+ if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>4)drag.moved=true;
+ drag.x=e.clientX;drag.y=e.clientY;
+});
+function release(e){
+ if(!drag||drag.id!==e.pointerId)return;
+ if(e.type==='pointerup'&&!drag.moved&&won){const now=performance.now();if(lastTapPoint&&now-lastTapAt<420&&Math.hypot(e.clientX-lastTapPoint[0],e.clientY-lastTapPoint[1])<55){reset();lastTapAt=0;lastTapPoint=null}else{lastTapAt=now;lastTapPoint=[e.clientX,e.clientY]}}
+ drag=null;
+}
+canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);canvas.addEventListener('lostpointercapture',release);
+window.addEventListener('keydown',e=>{let m={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[1,-1],ArrowRight:[1,1],q:[2,-1],e:[2,1]};if(m[e.key]){e.preventDefault();manual=mm(rot(m[e.key][0],m[e.key][1]*.13),manual);engage()}else if(e.key==='r')reset()});
+let last=performance.now();function frame(t){let dt=Math.min(.05,(t-last)/1000);last=t;if(started&&!won)elapsed+=dt;for(let i=0;i<4;i++)move(dt/4);if(noiseGain&&audioCtx){noiseGain.gain.setTargetAtTime(hasSound&&started&&!won?clamp(speed()*.025,0,.065):0,audioCtx.currentTime,.045);if(pan)pan.pan.setTargetAtTime(clamp(world(position())[0]*.75,-1,1),audioCtx.currentTime,.06)}updateText();draw();requestAnimationFrame(frame)}requestAnimationFrame(frame);
 </script>
 </body></html>
