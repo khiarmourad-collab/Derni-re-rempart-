@@ -13,10 +13,28 @@ canvas:active{cursor:grabbing}
 .win{pointer-events:none;position:absolute;bottom:max(28px,calc(env(safe-area-inset-bottom) + 18px));left:0;right:0;text-align:center;color:#e5fff2;text-shadow:0 2px 12px #111720}
 .win strong{display:block;font-size:22px;font-weight:650}.win span{display:block;font-size:13px;margin-top:8px;color:#b9d1c7}
 [hidden]{display:none!important}
+
+.dock{position:absolute;z-index:3;left:50%;bottom:max(14px,calc(env(safe-area-inset-bottom) + 10px));transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:5px;border:1px solid #48566166;border-radius:32px;background:#1a2530c9;box-shadow:0 6px 25px #0003;backdrop-filter:blur(14px)}
+.dock button{width:44px;height:44px;display:grid;place-items:center;position:relative;cursor:pointer;touch-action:manipulation;border:1px solid transparent;border-radius:50%;padding:0;background:transparent;color:#c5d3dc;transition:background .12s,color .12s;-webkit-tap-highlight-color:transparent}
+.dock button:hover{background:#ffffff0c}.dock button:active{background:#ffffff1a;transform:scale(.94)}.dock button:focus-visible{outline:2px solid #86e2bd;outline-offset:1px}
+.dock button[aria-pressed=true]{background:#86e2bd17;color:#a8eac8;border-color:#86e2bd35}
+.dock .reset-icon{font-size:27px;font-weight:400;line-height:1;transform:translateY(-1px)}
+.eye-icon{display:inline-block;width:19px;height:12px;border:1.6px solid currentColor;border-radius:70% 15% 70% 15%;transform:rotate(45deg);position:relative}
+.eye-icon:after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:5px;height:5px;border:1.3px solid currentColor;border-radius:50%}
+.speaker-icon{width:22px;height:22px;position:relative;display:block}
+.speaker-icon:before{content:"";position:absolute;left:2px;top:5px;width:13px;height:12px;background:currentColor;clip-path:polygon(0 28%,35% 28%,100% 0,100% 100%,35% 72%,0 72%)}
+.speaker-icon:after{content:"";position:absolute;width:8px;height:13px;top:4.5px;right:0;border-right:1.7px solid currentColor;border-radius:50%}
+#sound-toggle[aria-pressed=true] .speaker-icon:after{content:"×";border:0;width:8px;height:16px;top:2px;right:-2px;line-height:16px;font-size:16px;font-weight:600}
+.win{bottom:max(86px,calc(env(safe-area-inset-bottom) + 80px))}
 </style></head>
 <body><main>
 <canvas id="cube" aria-label="Circuit de tuyaux opaques. Faites glisser un doigt pour le faire pivoter." role="img"></canvas>
-<div class="win" id="win" hidden aria-live="polite"><strong>Bille libérée !</strong><span>Deux touchers pour recommencer</span></div>
+<div class="win" id="win" hidden aria-live="polite"><strong>Bille libérée !</strong></div>
+<nav class="dock" aria-label="Commandes de jeu">
+<button id="restart" title="Recommencer" aria-label="Recommencer"><span class="reset-icon" aria-hidden="true">↻</span></button>
+<button id="test-toggle" title="Voir la bille (test)" aria-label="Voir la bille (test)" aria-pressed="false"><span class="eye-icon" aria-hidden="true"></span></button>
+<button id="sound-toggle" title="Couper le son" aria-label="Couper le son" aria-pressed="false"><span class="speaker-icon" aria-hidden="true"></span></button>
+</nav>
 </main>
 <script>
 'use strict';
@@ -62,7 +80,7 @@ function updateText(){}
 let W=320,H=320,D=1;function resize(){const r=canvas.getBoundingClientRect();D=Math.min(2,window.devicePixelRatio||1);W=r.width;H=r.height;canvas.width=Math.round(W*D);canvas.height=Math.round(H*D);ctx.setTransform(D,0,0,D,0,0)}new ResizeObserver(resize).observe(canvas);resize();
 let view=I(),scale=1;
 function world(p){return mv(view,p)}
-function proj(p){let w=world(p),f=5/(5-w[2]);return [W/2+w[0]*scale*f,H/2+w[1]*scale*f,w[2]]}
+function proj(p){let w=world(p),f=5/(5-w[2]);return [W/2+w[0]*scale*f,(H-56)/2+w[1]*scale*f,w[2]]}
 function poly(points,fill,stroke,sw=1){if(!points.length)return;ctx.beginPath();points.forEach((p,i)=>{i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])});ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=sw;ctx.stroke()}}
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const TUBE_RADIUS=.091;
@@ -91,7 +109,7 @@ function port(i){
  poly(outer,c,'#30434a',1);poly(inner,'#080e13','#33454d',1.2);
 }
 function draw(){
- view=orient();scale=Math.min(W,H)*.39;ctx.clearRect(0,0,W,H);
+ view=orient();scale=Math.min(W,H-90)*.37;ctx.clearRect(0,0,W,H);
  const gradient=ctx.createRadialGradient(W/2,H*.76,0,W/2,H*.76,W*.44);gradient.addColorStop(0,'#0005');gradient.addColorStop(1,'#0000');ctx.fillStyle=gradient;ctx.fillRect(0,0,W,H);
  if(!debug){
    // Sort small opaque pipe segments and their junctions by depth so crossings read naturally.
@@ -109,7 +127,7 @@ function draw(){
 // A virtual trackball maps each finger position to a point on a sphere.
 function trackball(x,y){
  const rect=canvas.getBoundingClientRect(),r=Math.max(40,Math.min(rect.width,rect.height)*.40);
- const X=(x-rect.left-rect.width/2)/r,Y=(y-rect.top-rect.height/2)/r,d=X*X+Y*Y;
+ const X=(x-rect.left-rect.width/2)/r,Y=(y-rect.top-(rect.height-56)/2)/r,d=X*X+Y*Y;
  const Z=d<=.5?Math.sqrt(1-d):.5/Math.sqrt(d);
  return unit([X,Y,Z]);
 }
@@ -141,6 +159,14 @@ function release(e){
 }
 canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);canvas.addEventListener('lostpointercapture',release);
 window.addEventListener('keydown',e=>{let m={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[1,-1],ArrowRight:[1,1],q:[2,-1],e:[2,1]};if(m[e.key]){e.preventDefault();manual=mm(rot(m[e.key][0],m[e.key][1]*.13),manual);engage()}else if(e.key==='r')reset()});
+function updateControls(){
+ $('test-toggle').setAttribute('aria-pressed',String(debug));let testLabel=debug?'Rendre les tuyaux opaques':'Voir la bille (test)';$('test-toggle').setAttribute('aria-label',testLabel);$('test-toggle').title=testLabel;
+ $('sound-toggle').setAttribute('aria-pressed',String(!hasSound));let soundLabel=hasSound?'Couper le son':'Activer le son';$('sound-toggle').setAttribute('aria-label',soundLabel);$('sound-toggle').title=soundLabel;
+}
+$('restart').addEventListener('click',()=>{reset();unlock()});
+$('test-toggle').addEventListener('click',()=>{debug=!debug;updateControls()});
+$('sound-toggle').addEventListener('click',()=>{hasSound=!hasSound;if(hasSound)unlock();else if(noiseGain)noiseGain.gain.value=0;updateControls()});
+updateControls();
 let last=performance.now();function frame(t){let dt=Math.min(.05,(t-last)/1000);last=t;if(started&&!won)elapsed+=dt;for(let i=0;i<4;i++)move(dt/4);if(noiseGain&&audioCtx){noiseGain.gain.setTargetAtTime(hasSound&&started&&!won?clamp(speed()*.025,0,.065):0,audioCtx.currentTime,.045);if(pan)pan.pan.setTargetAtTime(clamp(world(position())[0]*.75,-1,1),audioCtx.currentTime,.06)}updateText();draw();requestAnimationFrame(frame)}requestAnimationFrame(frame);
 </script>
 </body></html>
