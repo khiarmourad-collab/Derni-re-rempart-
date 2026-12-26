@@ -19,8 +19,8 @@ button{color:#ecf0f3;background:#293744;border:1px solid #43515c;border-radius:1
 </style>
 </head>
 <body><main>
-<header><div><h1>Labyrinthe invisible</h1><p class="subtitle">Prototype 01 · Le cube</p></div><div class="time" id="time">00:00</div></header>
-<section class="stage"><canvas id="cube" aria-label="Cube tridimensionnel. Faites glisser pour le tourner." role="img"></canvas><div class="win" id="win" hidden><h2>Bille libérée !</h2><p id="winTime"></p><button id="again">Rejouer</button></div></section>
+<header><div><h1>Labyrinthe invisible</h1><p class="subtitle">Prototype 02 · Le circuit</p></div><div class="time" id="time">00:00</div></header>
+<section class="stage"><canvas id="cube" aria-label="Réseau de tuyaux en trois dimensions. Faites glisser pour le tourner." role="img"></canvas><div class="win" id="win" hidden><h2>Bille libérée !</h2><p id="winTime"></p><button id="again">Rejouer</button></div></section>
 <div class="legend"><span><i class="dot entry"></i>Entrée</span><span><i class="dot exit"></i>Sortie</span></div>
 <div class="status"><span id="status" role="status">Bille immobile</span><strong id="sensorStatus">Rotation manuelle</strong></div>
 <div class="controls" aria-label="Rotation sur trois axes">
@@ -30,7 +30,7 @@ button{color:#ecf0f3;background:#293744;border:1px solid #43515c;border-radius:1
 </div>
 <div class="actions">
 <button class="sensor" id="sensor" aria-pressed="false">Activer les mouvements du téléphone</button>
-<button id="transparent" aria-pressed="true">Masquer le circuit</button><button id="reset">Recommencer</button>
+<button id="transparent" aria-pressed="false">Voir la bille (test)</button><button id="reset">Recommencer</button>
 <button id="sound" aria-pressed="true">Son activé</button><button id="recenter">Recentrer</button>
 </div>
 <p class="foot">Inclinez, tournez et écoutez la bille. Faites-la sortir par l'ouverture verte.</p></main>
@@ -46,7 +46,7 @@ function rot(a,t){const c=Math.cos(t),s=Math.sin(t);return a===0?[1,0,0,0,c,-s,0
 const N=[[0,-1,0],[0,-.55,0],[.55,-.55,0],[.55,-.55,.55],[.55,.10,.55],[-.50,.10,.55],[-.50,.10,-.50],[-.50,.57,-.50],[.10,.57,-.50],[.10,1,-.50],[-.60,-.55,0],[-.60,-.55,-.55],[.55,.10,-.40],[.85,.10,-.40],[-.50,-.29,-.50],[-.50,.10,.88],[.10,.57,.45],[.10,.86,.45]];
 const E=[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,8],[8,9],[1,10],[10,11],[4,12],[12,13],[6,14],[5,15],[8,16],[16,17]];
 const adj=N.map(()=>[]);E.forEach(([a,b])=>{adj[a].push(b);adj[b].push(a)});
-const camera=mm(rot(0,-.29),rot(1,-.45));let manual=I(),relative=I(),sensorOn=false,sensorRef=null,sensorLast=null,sensorReceived=false,sensorError="",sensorWaitAt=0,debug=true,drag=null,held=null,started=false,won=false,elapsed=0,hasSound=true,clock=0,active=false;
+const camera=mm(rot(0,-.29),rot(1,-.45));let manual=I(),relative=I(),sensorOn=false,sensorRef=null,sensorLast=null,sensorReceived=false,sensorError="",sensorWaitAt=0,debug=false,drag=null,held=null,started=false,won=false,elapsed=0,hasSound=true,clock=0,active=false;
 let ball={a:0,b:1,s:.07,v:0,node:null,prev:null}, audioCtx=null,noiseGain=null,pan=null,noiseSource=null,lastClick=0;
 function orient(){return mm(relative,manual)}
 function gravity(){return mv(tr(orient()),[0,1,0])}
@@ -80,23 +80,46 @@ let view=I(),scale=1;
 function world(p){return mv(view,p)}
 function proj(p){let w=world(p),f=5/(5-w[2]);return [W/2+w[0]*scale*f,H/2+w[1]*scale*f,w[2]]}
 function poly(points,fill,stroke,sw=1){if(!points.length)return;ctx.beginPath();points.forEach((p,i)=>{i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])});ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=sw;ctx.stroke()}}
-const faces=[];for(let axis=0;axis<3;axis++)for(let sign of [-1,1]){const other=[0,1,2].filter(a=>a!==axis),p=(u,v)=>{let a=[0,0,0];a[axis]=sign;a[other[0]]=u;a[other[1]]=v;return a};let n=[0,0,0];n[axis]=sign;faces.push({axis,sign,n,p,vertices:[p(-1,-1),p(1,-1),p(1,1),p(-1,1)]})}
-function ring(face,at,color){const uv=[0,1,2].filter(i=>i!==face.axis);const ringp=(rad)=>Array.from({length:40},(_,i)=>{let a=at.slice(),t=i/40*Math.PI*2;a[uv[0]]+=Math.cos(t)*rad;a[uv[1]]+=Math.sin(t)*rad;a[face.axis]+=face.sign*.006;return proj(a)});poly(ringp(.24),color,'#0c1419',1);poly(ringp(.175),'#10161b','#0006',2);poly(ringp(.11),'#080d10',null);}
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const TUBE_RADIUS=.091;
+function tubeBasis(a,b){let d=unit(sub(b,a)),u=unit(cross(d,Math.abs(d[1])>.85?[1,0,0]:[0,1,0]));return [d,u,cross(d,u)]}
+function circle3(p,u,v,r){return Array.from({length:36},(_,i)=>add(p,add(sc(u,r*Math.cos(i*Math.PI/18)),sc(v,r*Math.sin(i*Math.PI/18)))))}
+function metalJoint(p,r,color){
+ const q=proj(p),rr=scale*r*5/(5-q[2]),g=ctx.createRadialGradient(q[0]-rr*.38,q[1]-rr*.48,rr*.06,q[0],q[1],rr);
+ if(color){g.addColorStop(0,color[0]);g.addColorStop(.58,color[1]);g.addColorStop(1,color[2]);}else{g.addColorStop(0,'#c9e6e9');g.addColorStop(.35,'#9cc0c8');g.addColorStop(.75,'#648992');g.addColorStop(1,'#36545e');}
+ ctx.beginPath();ctx.arc(q[0],q[1],rr,0,2*Math.PI);ctx.fillStyle=g;ctx.fill();
+}
+function pipeSegment(a,b){
+ let p=proj(a),q=proj(b),dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy),depth=(p[2]+q[2])/2,r=scale*TUBE_RADIUS*5/(5-depth);
+ if(L<.01)return;
+ let nx=-dy/L,ny=dx/L,cx=(p[0]+q[0])/2,cy=(p[1]+q[1])/2;
+ if(nx+ny>0){nx=-nx;ny=-ny}
+ const gradient=ctx.createLinearGradient(cx+nx*r,cy+ny*r,cx-nx*r,cy-ny*r);
+ gradient.addColorStop(0,'#405e68');gradient.addColorStop(.20,'#88aeb7');gradient.addColorStop(.36,'#c3dce0');gradient.addColorStop(.62,'#749aa5');gradient.addColorStop(1,'#38535e');
+ ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.lineWidth=2*r;ctx.lineCap='round';ctx.strokeStyle=gradient;ctx.stroke();
+}
+function port(i){
+ const p=N[i],neighbor=N[adj[i][0]],out=unit(sub(p,neighbor)),[,u,v]=tubeBasis(neighbor,p),c=i===0?'#ffbb70':'#86e2bd';
+ // A colored cuff remains visible even when the opening faces away.
+ metalJoint(p,TUBE_RADIUS*1.25,i===0?['#ffe2b7','#e7a25b','#82522e']:['#d0ffe5','#6bc59e','#366e5a']);
+ const front=dot(world(out),sub([0,0,5],world(p)))>0;if(!front)return;
+ const face=add(p,sc(out,.014)),outer=circle3(face,u,v,TUBE_RADIUS*1.25).map(proj),inner=circle3(add(face,sc(out,.005)),u,v,TUBE_RADIUS*.73).map(proj);
+ poly(outer,c,'#30434a',1);poly(inner,'#080e13','#33454d',1.2);
+}
 function draw(){
- view=mm(camera,orient());scale=Math.min(W,H)*.29;ctx.clearRect(0,0,W,H);
- const gradient=ctx.createRadialGradient(W/2,H*.76,0,W/2,H*.76,W*.44);gradient.addColorStop(0,'#0006');gradient.addColorStop(1,'#0000');ctx.fillStyle=gradient;ctx.fillRect(0,0,W,H);
- let fs=faces.map(f=>({...f,nw:world(f.n),p2:f.vertices.map(proj)})).sort((a,b)=>a.nw[2]-b.nw[2]);
- if(!debug){for(const f of fs){let visible=dot(f.nw,sub([0,0,5],f.nw))>0;if(!visible)continue;let lum=clamp(.65+dot(f.nw,unit([-.45,-.65,1]))*.35,.25,1),base=[52,67,77].map(x=>Math.round(x*lum+10)),a=f.p2[0],b=f.p2[2],grad=ctx.createLinearGradient(a[0],a[1],b[0],b[1]);grad.addColorStop(0,'rgb('+base.map(x=>x+21).join(',')+')');grad.addColorStop(.58,'rgb('+base.join(',')+')');grad.addColorStop(1,'rgb('+base.map(x=>x-9).join(',')+')');
-  poly(f.p2,grad,'#8a9ba8',1.25);
-  poly([f.p(-.94,-.94),f.p(.94,-.94),f.p(.94,.94),f.p(-.94,.94)].map(proj),null,'#ffffff14',1);
-  for(let u of [-.84,.84])for(let v of [-.84,.84]){let p=proj(f.p(u,v));ctx.beginPath();ctx.arc(p[0],p[1],2,0,Math.PI*2);ctx.fillStyle='#a2b3bc77';ctx.fill()}
-  if(f.axis===1&&f.sign===-1)ring(f,N[0],'#ffbb70');if(f.axis===1&&f.sign===1)ring(f,N[9],'#86e2bd');
- }}else{
-  // Vue du circuit seul : aucune face ni arête du cube.
-  let segments=E.map(([a,b])=>({a:proj(N[a]),b:proj(N[b])})).sort((a,b)=>(a.a[2]+a.b[2])-(b.a[2]+b.b[2]));
-  ctx.lineCap='round';for(const {a,b} of segments){let depth=(a[2]+b[2])/2,wide=scale*(.15+.018*depth);ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.lineWidth=wide+3;ctx.strokeStyle='#243b46';ctx.stroke();ctx.lineWidth=wide;ctx.strokeStyle='#6b9aa5';ctx.stroke();ctx.lineWidth=wide*.59;ctx.strokeStyle='#20343f';ctx.stroke()}
-  N.forEach((p,i)=>{let a=proj(p);ctx.beginPath();ctx.arc(a[0],a[1],i===0||i===9?scale*.11:scale*.050,0,Math.PI*2);ctx.fillStyle=i===0?'#ffbb70':i===9?'#86e2bd':'#6b9aa5';ctx.fill()});
-  let p=proj(position()),r=scale*.065*5/(5-p[2]),g=ctx.createRadialGradient(p[0]-r*.3,p[1]-r*.4,0,p[0],p[1],r);g.addColorStop(0,'#fff');g.addColorStop(.7,'#b3c5d3');g.addColorStop(1,'#596a7b');ctx.beginPath();ctx.arc(p[0],p[1],r,0,Math.PI*2);ctx.fillStyle=g;ctx.fill();ctx.strokeStyle='#fff9';ctx.lineWidth=1;ctx.stroke();ctx.lineCap='butt';
+ view=mm(camera,orient());scale=Math.min(W,H)*.34;ctx.clearRect(0,0,W,H);
+ const gradient=ctx.createRadialGradient(W/2,H*.76,0,W/2,H*.76,W*.44);gradient.addColorStop(0,'#0005');gradient.addColorStop(1,'#0000');ctx.fillStyle=gradient;ctx.fillRect(0,0,W,H);
+ if(!debug){
+   // Sort small opaque pipe segments and their junctions by depth so crossings read naturally.
+   let parts=[];for(let [a,b] of E){let A=N[a],B=N[b],count=Math.max(2,Math.ceil(norm(sub(B,A))/.17));for(let k=0;k<count;k++){let p=add(A,sc(sub(B,A),k/count)),q=add(A,sc(sub(B,A),(k+1)/count));parts.push({kind:'pipe',a:p,b:q,z:(world(p)[2]+world(q)[2])/2});}}
+   N.forEach((p,i)=>parts.push({kind:'node',p,i,z:world(p)[2]+.015}));parts.sort((a,b)=>a.z-b.z);
+   parts.forEach(item=>{if(item.kind==='pipe')pipeSegment(item.a,item.b);else if(item.i===0||item.i===9)port(item.i);else metalJoint(item.p,TUBE_RADIUS*1.05);});ctx.lineCap='butt';
+   // No internal ball is painted in this mode.
+ }else{
+   let segments=E.map(([a,b])=>({a:proj(N[a]),b:proj(N[b])})).sort((a,b)=>(a.a[2]+a.b[2])-(b.a[2]+b.b[2]));
+   ctx.lineCap='round';for(const {a,b} of segments){let depth=(a[2]+b[2])/2,wide=scale*(.18+.018*depth);ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.lineWidth=wide+3;ctx.strokeStyle='#243b46';ctx.stroke();ctx.lineWidth=wide;ctx.strokeStyle='#6b9aa5';ctx.stroke();ctx.lineWidth=wide*.59;ctx.strokeStyle='#20343f';ctx.stroke()}
+   N.forEach((p,i)=>{let a=proj(p);ctx.beginPath();ctx.arc(a[0],a[1],i===0||i===9?scale*.11:scale*.050,0,Math.PI*2);ctx.fillStyle=i===0?'#ffbb70':i===9?'#86e2bd':'#6b9aa5';ctx.fill()});
+   let p=proj(position()),r=scale*.065*5/(5-p[2]),g=ctx.createRadialGradient(p[0]-r*.3,p[1]-r*.4,0,p[0],p[1],r);g.addColorStop(0,'#fff');g.addColorStop(.7,'#b3c5d3');g.addColorStop(1,'#596a7b');ctx.beginPath();ctx.arc(p[0],p[1],r,0,Math.PI*2);ctx.fillStyle=g;ctx.fill();ctx.strokeStyle='#fff9';ctx.lineWidth=1;ctx.stroke();ctx.lineCap='butt';
  }
 }
 function rotate(a,d){manual=mm(rot(a,d),manual);engage()}
@@ -107,7 +130,7 @@ function sensorMatrix(e){const q=Math.PI/180;return mm(rot(2,(e.alpha||0)*q),mm(
 function handleSensor(e){if(!sensorOn||e.beta===null||e.gamma===null)return;sensorReceived=true;sensorLast=sensorMatrix(e);if(!sensorRef)sensorRef=sensorLast;relative=mm(tr(sensorRef),sensorLast)}
 $('sensor').addEventListener('click',async()=>{if(sensorOn){manual=orient();sensorOn=false;sensorError='';sensorReceived=false;relative=I();window.removeEventListener('deviceorientation',handleSensor);$('sensor').setAttribute('aria-pressed','false');$('sensor').textContent='Activer les mouvements du téléphone';return}
 try{sensorError='';if(!window.DeviceOrientationEvent)throw Error('Capteur indisponible');if(typeof DeviceOrientationEvent.requestPermission==='function'&&await DeviceOrientationEvent.requestPermission()!=='granted')throw Error('Autorisation refusée');sensorOn=true;sensorReceived=false;sensorWaitAt=performance.now();sensorRef=null;relative=I();window.addEventListener('deviceorientation',handleSensor);$('sensor').setAttribute('aria-pressed','true');$('sensor').textContent='Désactiver les mouvements';engage();}catch(e){sensorError=e.message;setTimeout(()=>{sensorError='';updateText()},3000)}});
-$('transparent').onclick=()=>{debug=!debug;$('transparent').setAttribute('aria-pressed',String(debug));$('transparent').textContent=debug?'Masquer le circuit':'Voir le circuit'};
+$('transparent').onclick=()=>{debug=!debug;$('transparent').setAttribute('aria-pressed',String(debug));$('transparent').textContent=debug?'Rendre les tuyaux opaques':'Voir la bille (test)'};
 $('sound').onclick=()=>{hasSound=!hasSound;$('sound').setAttribute('aria-pressed',String(hasSound));$('sound').textContent=hasSound?'Son activé':'Son coupé';if(hasSound)unlock();else if(noiseGain)noiseGain.gain.value=0};
 $('reset').onclick=reset;$('again').onclick=reset;$('recenter').onclick=()=>{manual=I();relative=I();sensorRef=sensorLast};
 window.addEventListener('keydown',e=>{let m={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[1,-1],ArrowRight:[1,1],q:[2,-1],e:[2,1]};if(m[e.key]){e.preventDefault();rotate(m[e.key][0],m[e.key][1]*.13)}});
