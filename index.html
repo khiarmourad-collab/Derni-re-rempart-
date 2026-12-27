@@ -53,8 +53,8 @@ function loadTrack(i){
 }
 loadTrack(2);
 const finishes=[
- ['#344851','#6d909b','#bad3db','#d6e5e9','#aec8cf','#7495a2','#486571','#283f49'],
- ['#562716','#b76038','#ffdaa7','#fff2dd','#df9058','#a04828','#662913','#ad613d'],
+ ['#354753','#94aab6','#e9f5fc','#c4d6e0','#879dac','#4a6070','#293c4b','#8aa1ab'],
+ ['#73351f','#e69057','#fff1ce','#f7b077','#b95a31','#76351f','#4f2116','#d88755'],
  ['#737d88','#b1bcc4','#d9dee0','#fffef9','#f1f0eb','#e5e4dd','#bfc4c6','#919ca4']
 ];
 const initialOrientation=()=>mm(rot(0,-.29),rot(1,-.45));let manual=initialOrientation(),debug=new URLSearchParams(location.search).has('test'),started=false,won=false,hasSound=true,accumulator=0;
@@ -242,7 +242,12 @@ function tubeBasis(a,b){let d=unit(sub(b,a)),u=unit(cross(d,Math.abs(d[1])>.85?[
 function circle3(p,u,v,r){return Array.from({length:36},(_,i)=>add(p,add(sc(u,r*Math.cos(i*Math.PI/18)),sc(v,r*Math.sin(i*Math.PI/18)))))}
 function metalJoint(p,r,color){
  const q=proj(p),rr=scale*r*5/(5-q[2]),g=ctx.createRadialGradient(q[0]-rr*.38,q[1]-rr*.48,rr*.06,q[0],q[1],rr);
- color=color||[2,5,7].map(i=>finishes[finish][i]);if(color){g.addColorStop(0,color[0]);g.addColorStop(.58,color[1]);g.addColorStop(1,color[2]);}else{g.addColorStop(0,'#c9e6e9');g.addColorStop(.35,'#9cc0c8');g.addColorStop(.75,'#648992');g.addColorStop(1,'#36545e');}
+ if(color){
+   g.addColorStop(0,color[0]);g.addColorStop(.58,color[1]);g.addColorStop(1,color[2]);
+ }else{
+   const palette=finishes[finish];
+   [2,3,4,5,6,7].forEach((index,i)=>g.addColorStop([0,.24,.53,.78,.91,1][i],palette[index]));
+ }
  ctx.beginPath();ctx.arc(q[0],q[1],rr,0,2*Math.PI);ctx.fillStyle=g;ctx.fill();
 }
 function pipeSegment(a,b){
@@ -251,8 +256,70 @@ function pipeSegment(a,b){
  let nx=-dy/L,ny=dx/L,cx=(p[0]+q[0])/2,cy=(p[1]+q[1])/2;
  if(nx+ny>0){nx=-nx;ny=-ny}
  const gradient=ctx.createLinearGradient(cx+nx*r,cy+ny*r,cx-nx*r,cy-ny*r);
- const tones=finishes[finish];tones.forEach((v,i)=>gradient.addColorStop(i/7,v));
+ const tones=finishes[finish];const stops=finish===1?[0,.14,.23,.31,.52,.67,.85,1]:[0,.13,.29,.43,.58,.76,.91,1];
+ tones.forEach((v,i)=>gradient.addColorStop(stops[i],v));
  ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.lineWidth=2*r;ctx.lineCap='round';ctx.strokeStyle=gradient;ctx.stroke();
+}
+// Draw the visible half of a socket seam, foreshortened along the pipe axis.
+function socket(a,b,tint){
+ const p=proj(a),q=proj(b),dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy);
+ const r=scale*TUBE_RADIUS*5/(5-p[2]);
+ const span=norm(sub(a,b)),slope=clamp(L*TUBE_RADIUS/(span*r),0,1);
+ if(slope<.42||L<r*1.65)return;
+ const offset=Math.min(L*.38,r*1.46*slope);
+ const bow=clamp((q[2]-p[2])/span,-1,1)*r;
+ ctx.save();
+ ctx.translate(p[0],p[1]);
+ ctx.rotate(Math.atan2(dy,dx));
+ ctx.lineCap='butt';
+ ctx.globalAlpha=clamp((slope-.42)*3,0,1);
+ function rim(x,width,color){
+   ctx.beginPath();
+   ctx.moveTo(x,-r);
+   ctx.bezierCurveTo(x+bow*1.32,-r,x+bow*1.32,r,x,r);
+   ctx.strokeStyle=color;
+   ctx.lineWidth=width;
+   ctx.stroke();
+ }
+ const w=r*slope;
+ if(tint){
+   rim(offset,.57*w,'#0b1523bc');
+   rim(offset,.43*w,tint);
+   rim(offset-.12*w,.07*w,'#ffffffe0');
+   ctx.restore();
+   return;
+ }
+ rim(offset,.26*w,'#0b152377');
+ rim(offset-.045*w,.13*w,'#ffffffaa');
+ rim(offset+.14*w,.07*w,'#ffffff88');
+ ctx.restore();
+}
+function drawPipes(){
+ const parts=[];
+ for(const [a,b] of E){
+   const A=N[a],B=N[b],edge=sub(B,A);
+   const count=Math.max(2,Math.ceil(norm(edge)/.17));
+   let p=A;
+   for(let k=1;k<=count;k++){
+     const q=add(A,sc(edge,k/count));
+     parts.push({kind:'pipe',a:p,b:q,z:(world(p)[2]+world(q)[2])/2});
+     p=q;
+   }
+   for(const [i,j] of [[a,b],[b,a]]){
+     const start=N[i],end=N[j],tint=i===0?'#ffac51':i===goal?'#68f3bc':null;
+     const center=add(start,sc(unit(sub(end,start)),Math.min(.133,norm(edge)*.38)));
+     parts.push({kind:'socket',a:start,b:end,tint,z:world(center)[2]+.087});
+   }
+ }
+ N.forEach((p,i)=>parts.push({kind:'node',p,i,z:world(p)[2]+(i===0||i===goal ? .085 : .015)}));
+ parts.sort((a,b)=>a.z-b.z);
+ for(const part of parts){
+   if(part.kind==='pipe')pipeSegment(part.a,part.b);
+   else if(part.kind==='socket')socket(part.a,part.b,part.tint);
+   else if(part.i===0||part.i===goal)port(part.i);
+   else metalJoint(part.p,TUBE_RADIUS*1.035);
+ }
+ ctx.lineCap='butt';
 }
 function port(i){
  const p=N[i],neighbor=N[adj[i][0]],out=unit(sub(p,neighbor)),[,u,v]=tubeBasis(neighbor,p),c=i===0?'#ffbb70':'#86e2bd';
@@ -266,11 +333,7 @@ function draw(){
  view=orient();scale=Math.max(1,Math.min(W,H-165))*.37;ctx.clearRect(0,0,W,H);
  const gradient=ctx.createRadialGradient(W/2,H*.76,0,W/2,H*.76,W*.44);gradient.addColorStop(0,'#0005');gradient.addColorStop(1,'#0000');ctx.fillStyle=gradient;ctx.fillRect(0,0,W,H);
  if(!debug){
-   // Sort small opaque pipe segments and their junctions by depth so crossings read naturally.
-   let parts=[];for(let [a,b] of E){let A=N[a],B=N[b],count=Math.max(2,Math.ceil(norm(sub(B,A))/.17));for(let k=0;k<count;k++){let p=add(A,sc(sub(B,A),k/count)),q=add(A,sc(sub(B,A),(k+1)/count));parts.push({kind:'pipe',a:p,b:q,z:(world(p)[2]+world(q)[2])/2});}}
-   N.forEach((p,i)=>parts.push({kind:'node',p,i,z:world(p)[2]+.015}));parts.sort((a,b)=>a.z-b.z);
-   parts.forEach(item=>{if(item.kind==='pipe')pipeSegment(item.a,item.b);else if(item.i===0||item.i===goal)port(item.i);else metalJoint(item.p,TUBE_RADIUS*1.05);});ctx.lineCap='butt';
-   // No internal ball is painted in this mode.
+   drawPipes();
  }else{
    let segments=E.map(([a,b])=>({a:proj(N[a]),b:proj(N[b])})).sort((a,b)=>(a.a[2]+a.b[2])-(b.a[2]+b.b[2]));
    ctx.lineCap='round';for(const {a,b} of segments){let depth=(a[2]+b[2])/2,wide=scale*(.18+.018*depth);ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.lineWidth=wide+3;ctx.strokeStyle='#243b46';ctx.stroke();ctx.lineWidth=wide;ctx.strokeStyle='#6b9aa5';ctx.stroke();ctx.lineWidth=wide*.59;ctx.strokeStyle='#20343f';ctx.stroke()}
