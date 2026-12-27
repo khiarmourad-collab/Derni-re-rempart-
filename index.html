@@ -57,14 +57,14 @@ const finishes=[
  ['#562716','#b76038','#ffdaa7','#fff2dd','#df9058','#a04828','#662913','#ad613d'],
  ['#737d88','#b1bcc4','#d9dee0','#fffef9','#f1f0eb','#e5e4dd','#bfc4c6','#919ca4']
 ];
-const initialOrientation=()=>mm(rot(0,-.29),rot(1,-.45));let manual=initialOrientation(),debug=new URLSearchParams(location.search).has('test'),zoom=1,started=false,won=false,elapsed=0,hasSound=true,clock=0;
+const initialOrientation=()=>mm(rot(0,-.29),rot(1,-.45));let manual=initialOrientation(),debug=new URLSearchParams(location.search).has('test'),started=false,won=false,elapsed=0,hasSound=true,clock=0;
 let ball={a:0,b:1,s:.07,v:0,node:null,prev:null}, audioCtx=null,noiseGain=null,pan=null,noiseSource=null,lastClick=0;
 function orient(){return manual}
 function gravity(){return mv(tr(orient()),[0,1,0])}
 function position(){if(ball.node!==null)return N[ball.node];let a=N[ball.a],b=N[ball.b];return add(a,sc(unit(sub(b,a)),ball.s))}
 function speed(){return ball.node!==null?0:Math.abs(ball.v)}
 function engage(){if(!started&&!won)started=true;unlock()}
-function reset(){clearGesture();zoom=1;ball={a:0,b:1,s:.07,v:0,node:null,prev:null};manual=initialOrientation();won=false;started=false;elapsed=0;clock=0;$('win').hidden=true;updateText()}
+function reset(){clearGesture();ball={a:0,b:1,s:.07,v:0,node:null,prev:null};manual=initialOrientation();won=false;started=false;elapsed=0;clock=0;$('win').hidden=true;updateText()}
 function choose(node,g,previous,incoming=0){let best=-1,score=.09;for(const b of adj[node]){if(node===0&&b!==1)continue;const dir=unit(sub(N[b],N[node]));const force=dot(dir,g);let val=force+(b===previous?-.025:0);if(previous!==null&&b!==previous&&incoming>.12){let old=unit(sub(N[node],N[previous]));val+=Math.max(0,dot(dir,old))*.23*incoming;}if(val>score){best=b;score=val}}return best}
 function arrive(node,from,v,g){
  if(node===goal){won=true;ball={node:goal,a:goal,b:goal,s:0,v:0,prev:from};success();return}
@@ -118,7 +118,7 @@ function port(i){
  poly(outer,c,'#30434a',1);poly(inner,'#080e13','#33454d',1.2);
 }
 function draw(){
- view=orient();scale=Math.max(1,Math.min(W,H-165))*.37*zoom;ctx.clearRect(0,0,W,H);
+ view=orient();scale=Math.max(1,Math.min(W,H-165))*.37;ctx.clearRect(0,0,W,H);
  const gradient=ctx.createRadialGradient(W/2,H*.76,0,W/2,H*.76,W*.44);gradient.addColorStop(0,'#0005');gradient.addColorStop(1,'#0000');ctx.fillStyle=gradient;ctx.fillRect(0,0,W,H);
  if(!debug){
    // Sort small opaque pipe segments and their junctions by depth so crossings read naturally.
@@ -145,30 +145,25 @@ function fromAxisAngle(axis,angle){
  return [t*x*x+c,t*x*y-ss*z,t*x*z+ss*y,t*x*y+ss*z,t*y*y+c,t*y*z-ss*x,t*x*z-ss*y,t*y*z+ss*x,t*z*z+c];
 }
 const contacts=new Map();
-let pair=null,lastTap=null;
+let pairAngle=null,lastTap=null;
 function clearGesture(){
  contacts.clear();
- pair=null;
+ pairAngle=null;
  lastTap=null;
 }
-function measurePair(){
+function fingerAngle(){
  const [a,b]=contacts.values(),dx=b.x-a.x,dy=b.y-a.y;
- const distance=Math.hypot(dx,dy);
- return distance<28?null:{distance,angle:Math.atan2(dy,dx)};
+ return Math.hypot(dx,dy)<28?null:Math.atan2(dy,dx);
 }
-function pinchAndTurn(){
- const now=measurePair();
+function turnWithTwoFingers(){
+ const angle=fingerAngle();
  // Rebase when fingers meet so crossing them cannot flip the circuit.
- if(!pair||!now){pair=now;return}
- if(Math.abs(now.distance-pair.distance)>2){
-   zoom=clamp(zoom*now.distance/pair.distance,.7,1.6);
-   pair.distance=now.distance;
- }
- const diff=now.angle-pair.angle;
+ if(pairAngle===null||angle===null){pairAngle=angle;return}
+ const diff=angle-pairAngle;
  const turn=Math.atan2(Math.sin(diff),Math.cos(diff));
  if(Math.abs(turn)>.035){
    manual=mm(rot(2,turn),manual);
-   pair.angle=now.angle;
+   pairAngle=angle;
    engage();
  }
 }
@@ -183,7 +178,7 @@ canvas.addEventListener('pointerdown',e=>{
  if(contacts.size===2){
    lastTap=null;
    for(const p of contacts.values())p.moved=true;
-   pair=measurePair();
+   pairAngle=fingerAngle();
  }
  unlock();
 });
@@ -194,8 +189,8 @@ canvas.addEventListener('pointermove',e=>{
  if(contacts.size===2){
    drag.x=e.clientX;
    drag.y=e.clientY;
-   if(delta>Math.min(W,H)*.7)pair=null;
-   pinchAndTurn();
+   if(delta>Math.min(W,H)*.7)pairAngle=null;
+   turnWithTwoFingers();
    return;
  }
  if(delta<2.2)return;
@@ -210,7 +205,7 @@ function release(e){
  const drag=contacts.get(e.pointerId);
  if(!drag)return;
  contacts.delete(e.pointerId);
- pair=null;
+ pairAngle=null;
  if(e.type!=='pointerup'||drag.moved||!won)return;
  const time=performance.now(),x=e.clientX,y=e.clientY;
  if(lastTap&&time-lastTap.time<420&&Math.hypot(x-lastTap.x,y-lastTap.y)<55)reset();
