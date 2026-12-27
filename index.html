@@ -93,16 +93,18 @@ function depart(a,b,v){ball={a,b,s:0,v,node:null}}
 function arrive(node,from,v,g){
  ball={node,a:node,b:node,s:0,v:0};
  if(node===goal){won=true;success();return}
- const next=choose(node,g,direction(from,node),v);
+ const incoming=direction(from,node);
+ const next=choose(node,g,incoming,v);
+ // A side opening is silent when the pipe continues ahead.
+ const blocked=!adj[node].some(b=>dot(incoming,direction(node,b))>.999);
  if(next&&next.b!==from){
    const keep=.34+.62*next.alignment;
    depart(node,next.b,v*keep);
-   if(adj[node].length>2)impact(v,'junction');
-   else if(next.alignment<.9)impact(v,'bend');
+   if(blocked)impact(v,adj[node].length===2?'bend':'wall');
    return;
  }
  // Below the bounce threshold the ball settles without chattering.
- impact(v,'wall');
+ if(blocked)impact(v,'wall');
  if(v>=MIN_BOUNCE)depart(node,from,v*REBOUND);
  else if(next)depart(node,from,0);
 }
@@ -182,10 +184,9 @@ const materials=[
  {pitch:1.32,decay:.64}  // ceramic
 ];
 const hits={
- junction:{hz:1130,tail:.036,level:.58,echo:.047},
- bend:{hz:860,tail:.025,level:.39,echo:0},
- wall:{hz:490,tail:.058,level:.68,echo:0},
- exit:{hz:1420,tail:.068,level:.48,echo:0}
+ bend:{hz:860,tail:.025,level:.39},
+ wall:{hz:490,tail:.058,level:.68},
+ exit:{hz:1420,tail:.068,level:.48}
 };
 const samplesByHit=new Map();
 function contactSample(ac,kind){
@@ -193,7 +194,7 @@ function contactSample(ac,kind){
  if(samplesByHit.has(key))return samplesByHit.get(key);
  const hit=hits[kind],material=materials[finish];
  const decay=hit.tail*material.decay,omega=2*Math.PI*hit.hz*material.pitch;
- const buffer=ac.createBuffer(1,Math.ceil((6*decay+hit.echo)*ac.sampleRate),ac.sampleRate);
+ const buffer=ac.createBuffer(1,Math.ceil(6*decay*ac.sampleRate),ac.sampleRate);
  const data=buffer.getChannelData(0);
  function strike(t){
    const x=omega*t;
@@ -205,7 +206,7 @@ function contactSample(ac,kind){
  let peak=0;
  for(let i=0;i<data.length;i++){
    const t=i/ac.sampleRate;
-   data[i]=strike(t)+(hit.echo && t>=hit.echo ? .72*strike(t-hit.echo) : 0);
+   data[i]=strike(t);
    peak=Math.max(peak,Math.abs(data[i]));
  }
  for(let i=0;i<data.length;i++)data[i]/=peak;
