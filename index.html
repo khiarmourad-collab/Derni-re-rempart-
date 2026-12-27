@@ -58,7 +58,7 @@ function loadTrack(i){
 }
 loadTrack(2);
 const finishes=[
- ['#354753','#94aab6','#e9f5fc','#c4d6e0','#879dac','#4a6070','#293c4b','#8aa1ab'],
+ null, // Satin steel uses a studio reflection map.
  ['#73351f','#e69057','#fff1ce','#f7b077','#b95a31','#76351f','#4f2116','#d88755'],
  ['#737d88','#b1bcc4','#d9dee0','#fffef9','#f1f0eb','#e5e4dd','#bfc4c6','#919ca4']
 ];
@@ -276,8 +276,27 @@ const offset=(p,d,s)=>add(p,sc(d,s));
 const palettes=[...finishes,
  ['#813707','#dc7224','#ffa54d','#ffe7b0','#ffb055','#e18026','#a94e12','#ff9d47'],
  ['#155644','#30a87d','#6decb7','#dbfff2','#86f4c2','#38b88e','#1a7d61','#6debb7']
-].map(colors=>colors.map(hex=>parseInt(hex.slice(1),16)));
+].map(colors=>colors?.map(hex=>parseInt(hex.slice(1),16)));
+// Soft studio lights reflected in the satin finish. Cache the response so
+// rotating a pipe only needs a lookup per visible metal pixel.
+function steelMap(){
+ const map=new Uint32Array(256*256);
+ const band=(d,width)=>Math.exp(-(d*d)/(width*width));
+ for(let j=0;j<256;j++)for(let i=0;i<256;i++){
+   const x=(i-128)/127,y=(j-128)/127,z=Math.sqrt(Math.max(0,1-x*x-y*y));
+   const key=.57*x+.82*y,side=.82*x-.57*y;
+   const box=band(key+.38,.29),strip=band(key+.32,.106);
+   const edge=band(z-.31,.15),bounce=band(key-.74,.14);
+   const fill=band(side-.57,.22);
+   const value=49+54*z-29*key+78*box+48*strip+50*edge+57*bounce+32*fill;
+   const cool=1-.78*strip;
+   map[j*256+i]=(Math.min(255,value-12*cool)<<16)|(Math.min(255,value+3*cool)<<8)|Math.min(255,value+19*cool);
+ }
+ return map;
+}
+const surfaces=[{reflection:steelMap(),collar:true},{},{}];
 function buildPipes(){
+ const surface=surfaces[finish];
  const vertices=[],faces=[];
  function ring(p,u,v,r,material=-1,normal=null,light=1){
    const start=vertices.length;
@@ -329,20 +348,59 @@ function buildPipes(){
          join(end(.09,R*1.17,tint,normal),end(.09,R,tint,normal));
          join(end(0,R*1.17,tint,normal),end(0,R*.77,tint,normal));
          join(end(.001,R*.78,-1,normal,.055),end(.001,0,-1,normal,.055));
+       }else if(surface.collar){
+         // Closed stop with a bevel and a shallow recessed face.
+         join(end(0,R,-1,null,.85),end(-.006,R*.92,-1,normal,1.35));
+         join(end(-.006,R*.92,-1,normal,1.35),end(-.006,R*.78,-1,normal,1));
+         join(end(-.006,R*.78,-1,normal,.4),end(-.002,R*.71,-1,normal,.54));
+         join(end(-.002,R*.71,-1,normal,.82),end(-.002,0,-1,normal,.97));
        }else join(end(0,R,-1,normal,.83),end(0,0,-1,normal,.83));
      }
      const s=Math.max(trims[i]+.004,Math.min(.143,length*.43));
      if(s+.014>=length*.5)continue;
+     if(surface.collar){
+       // A recessed seam, two rolled edges and a narrow machined land.
+       const profile=[[0,1.001,.48],[.006,1.012,.48],[.012,1.055,1.22],
+                      [.029,1.055,.86],[.035,1.012,1.12],[.039,1.001,.60]];
+       const width=Math.min(1,(length*.5-s-.002)/.039);
+       let prev;
+       for(const [delta,size,brightness] of profile){
+         const rim=end(s+delta*width,R*size,-1,null,brightness);
+         if(prev!==undefined)join(prev,rim);
+         prev=rim;
+       }
+       continue;
+     }
      join(end(s,R*1.01,-1,null,.52),end(s+.008,R*1.01,-1,null,.52));
      join(end(s+.008,R*1.014,-1,null,1.14),end(s+.014,R*1.014,-1,null,1.14));
    }
  }
- return {vertices,faces,track:N,projected:vertices.map(()=>new Float32Array(6))};
+ // Bake soft contact shadows once in object space, including inside bends.
+ if(surface.reflection){
+   const lines=E.map(([a,b])=>[N[a],direction(a,b),norm(sub(N[b],N[a]))]);
+   for(const vertex of vertices){
+     if(vertex.material>=0)continue;
+     const {p,n}=vertex;
+     let occlusion=0;
+     for(const [origin,axis,length] of lines){
+       const x=origin[0]-p[0],y=origin[1]-p[1],z=origin[2]-p[2];
+       const t=clamp(-x*axis[0]-y*axis[1]-z*axis[2],0,length);
+       const dx=x+t*axis[0],dy=y+t*axis[1],dz=z+t*axis[2];
+       const facing=dx*n[0]+dy*n[1]+dz*n[2];
+       if(facing<=0)continue;
+       const dist=Math.sqrt(dx*dx+dy*dy+dz*dz);
+       occlusion=Math.max(occlusion,Math.min(1,R*R/(dist*dist))*facing/dist);
+     }
+     vertex.light*=1-.48*occlusion;
+   }
+ }
+ return {vertices,faces,track:N,surface,projected:vertices.map(()=>new Float32Array(6))};
 }
 const layer=document.createElement('canvas'),layerCtx=layer.getContext('2d');
 let mesh,pixels,depthBuffer,previousFinish;
 function drawPipes(){
- if(mesh?.track!==N)mesh=buildPipes();
+ const surface=surfaces[finish];
+ if(mesh?.track!==N||mesh.surface!==surface)mesh=buildPipes();
  const ratio=canvas.width/W;
  const side=Math.ceil(scale*2.85*ratio);
  if(pixels?.width!==side){
@@ -362,6 +420,13 @@ function drawPipes(){
    q[2]=5/(5-g*x-h*y-l*z);
    q[0]=side*.5+(a*x+b*y+c*z)*scale*ratio*q[2];
    q[1]=side*.5+(d*x+e*y+f*z)*scale*ratio*q[2];
+   if(surface.reflection&&material<0){
+     const nx=a*n[0]+b*n[1]+c*n[2],ny=d*n[0]+e*n[1]+f*n[2];
+     q[3]=128+127*nx;
+     q[4]=128+127*ny;
+     q[5]=light*clamp(.97+.52*(q[2]-1),.79,1.11);
+     continue;
+   }
    const colors=palettes[material<0?finish:material];
    const shade=clamp(.5+lx*n[0]+ly*n[1]+lz*n[2],0,.9999)*7;
    const i=Math.floor(shade),t=shade-i;
@@ -372,6 +437,7 @@ function drawPipes(){
  }
  // Resolve visibility per pixel so turning a corner cannot swap entire layers.
  for(const face of mesh.faces){
+   const map=vertices[face[0]].material<0&&surface.reflection;
    const A=projected[face[0]],B=projected[face[1]],C=projected[face[2]];
    const x=A[0],y=A[1],bx=B[0]-x,by=B[1]-y,cx=C[0]-x,cy=C[1]-y;
    const det=bx*cy-by*cx;
@@ -386,9 +452,15 @@ function drawPipes(){
        const k=j*side+i,z=w*A[2]+u*B[2]+v*C[2];
        if(z<=depthBuffer[k])continue;
        depthBuffer[k]=z;
-       data[k*4]=w*A[3]+u*B[3]+v*C[3];
-       data[k*4+1]=w*A[4]+u*B[4]+v*C[4];
-       data[k*4+2]=w*A[5]+u*B[5]+v*C[5];
+       const r=w*A[3]+u*B[3]+v*C[3],g=w*A[4]+u*B[4]+v*C[4],b=w*A[5]+u*B[5]+v*C[5];
+       if(map){
+         const color=map[((g+.5|0)<<8)+(r+.5|0)];
+         data[k*4]=(color>>16)*b;
+         data[k*4+1]=(color>>8&255)*b;
+         data[k*4+2]=(color&255)*b;
+       }else{
+         data[k*4]=r;data[k*4+1]=g;data[k*4+2]=b;
+       }
        data[k*4+3]=255;
      }
    }
