@@ -46,10 +46,15 @@ const levels=[
 [[[0,-1,0],[0,-.52,0],[.57,-.52,0],[.57,.14,0],[-.44,.14,0],[-.44,.93,0]],5,[]],
 [[[0,-1,0],[0,-.55,0],[.52,-.55,0],[.52,-.55,.52],[.52,.25,.52],[-.42,.25,.52],[-.42,.25,-.44],[-.42,.94,-.44],[-.6,-.55,0],[-.6,-.55,-.5],[.52,.25,-.32]],7,[[1,8],[8,9],[4,10]]],
 [original,9,edges.slice(9)]];
-let N,E,adj,goal,finish=0;
+let N,E,adj,trims,goal,finish=0;
 function loadTrack(i){
  N=levels[i][0];goal=levels[i][1];E=Array.from({length:goal},(_,j)=>[j,j+1]).concat(levels[i][2]);
  adj=N.map(()=>[]);E.forEach(([a,b])=>{adj[a].push(b);adj[b].push(a)});
+ trims=N.map((p,i)=>{
+   const links=adj[i];
+   if(links.length!==2||Math.abs(dot(...links.map(j=>direction(i,j))))>1e-6)return 0;
+   return Math.min(.135,...links.map(j=>norm(sub(N[j],p))*.37));
+ });
 }
 loadTrack(2);
 const finishes=[
@@ -58,10 +63,22 @@ const finishes=[
  ['#737d88','#b1bcc4','#d9dee0','#fffef9','#f1f0eb','#e5e4dd','#bfc4c6','#919ca4']
 ];
 const initialOrientation=()=>mm(rot(0,-.29),rot(1,-.45));let manual=initialOrientation(),debug=new URLSearchParams(location.search).has('test'),started=false,won=false,hasSound=true,accumulator=0;
-let ball=initialBall(), audioCtx=null,noiseGain=null,pan=null,lastHit=null;
+let ball=initialBall(), audioCtx=null,noiseGain=null,rollFilter=null,pan=null,lastHit=null;
 function orient(){return manual}
 function gravity(){return mv(tr(orient()),[0,1,0])}
-function position(){if(ball.node!==null)return N[ball.node];let a=N[ball.a],b=N[ball.b];return add(a,sc(unit(sub(b,a)),ball.s))}
+// Distance along the same quarter circle used by the pipe mesh.
+function onArc(turn,t){
+ const {node,u,v,r}=turn;
+ return add(N[node],add(sc(u,r*(1-Math.sin(t))),sc(v,r*(1-Math.cos(t)))));
+}
+function enterTurn(node,from,s,v){
+ const to=adj[node].find(j=>j!==from),r=trims[node];
+ const turn={node,from,to,r,u:direction(node,from),v:direction(node,to)};
+ ball={node:null,turn,s,v};
+}
+function position(){
+ if(ball.turn)return onArc(ball.turn,ball.s/ball.turn.r);
+ if(ball.node!==null)return N[ball.node];let a=N[ball.a],b=N[ball.b];return add(a,sc(unit(sub(b,a)),ball.s))}
 function speed(){return ball.node!==null?0:Math.abs(ball.v)}
 function engage(){if(!started&&!won){started=true;unlock()}}
 const STEP=1/120, GRAVITY=4.3, RESISTANCE=.16, DRAG=.62;
@@ -100,7 +117,7 @@ function arrive(node,from,v,g){
  if(next&&next.b!==from){
    const keep=.34+.62*next.alignment;
    depart(node,next.b,v*keep);
-   if(blocked)impact(v,adj[node].length===2?'bend':'wall');
+   if(blocked)impact(v,'wall');
    return;
  }
  // Below the bounce threshold the ball settles without chattering.
@@ -114,14 +131,32 @@ function move(dt,g){
    if(!next)return;
    depart(ball.node,next.b,0);
  }
- const edge=sub(N[ball.b],N[ball.a]),len=norm(edge);
- const acceleration=GRAVITY*dot(edge,g)/len;
+ const turn=ball.turn;
+ const t=turn?ball.s/turn.r:0;
+ const tangent=turn?add(sc(turn.u,-Math.cos(t)),sc(turn.v,Math.sin(t))):direction(ball.a,ball.b);
+ const acceleration=GRAVITY*dot(tangent,g);
  const before=ball.v;
  const free=before+(acceleration-DRAG*before)*dt;
  ball.v=Math.sign(free)*Math.max(0,Math.abs(free)-RESISTANCE*dt);
  ball.s+=(before+ball.v)*.5*dt;
- if(ball.s>=len)arrive(ball.b,ball.a,Math.abs(ball.v),g);
- else if(ball.s<=0)arrive(ball.a,ball.b,Math.abs(ball.v),g);
+ if(turn){
+   const length=turn.r*Math.PI/2;
+   if(ball.s<0||ball.s>=length){
+     const reverse=ball.s<0,dist=reverse?-ball.s:ball.s-length;
+     depart(turn.node,reverse?turn.from:turn.to,reverse?-ball.v:ball.v);
+     ball.s=turn.r+dist;
+   }
+   return;
+ }
+ const end=norm(sub(N[ball.b],N[ball.a]))-trims[ball.b];
+ const start=trims[ball.a];
+ if(ball.s>=end){
+   if(trims[ball.b])enterTurn(ball.b,ball.a,ball.s-end,ball.v);
+   else arrive(ball.b,ball.a,Math.abs(ball.v),g);
+ }else if(ball.s<start){
+   if(start)enterTurn(ball.a,ball.b,start-ball.s,-ball.v);
+   else arrive(ball.a,ball.b,Math.abs(ball.v),g);
+ }
 }
 function advance(dt,g){
  if(!started||won)return;
@@ -142,6 +177,7 @@ function prepareRollingSound(ac){
  const source=ac.createBufferSource(),filter=ac.createBiquadFilter();
  source.buffer=buf;
  source.loop=true;
+ rollFilter=filter;
  filter.type='lowpass';
  filter.frequency.value=850;
  noiseGain=ac.createGain();
@@ -184,7 +220,6 @@ const materials=[
  {pitch:1.32,decay:.64}  // ceramic
 ];
 const hits={
- bend:{hz:860,tail:.025,level:.39},
  wall:{hz:490,tail:.058,level:.68},
  exit:{hz:1420,tail:.068,level:.48}
 };
@@ -219,7 +254,7 @@ function impact(v,kind){
  if(kind!=='exit'&&lastHit?.node===ball.a&&time-lastHit.time<200&&v<.55)return;
  lastHit={node:ball.a,time};
  const strength=clamp(v/2.2,0,1);
- if(navigator.vibrate&&kind!=='bend')navigator.vibrate(Math.round(9+20*strength));
+ if(navigator.vibrate)navigator.vibrate(Math.round(9+20*strength));
  if(!hasSound||audioCtx?.state!=='running')return;
  const ac=audioCtx,source=ac.createBufferSource(),gain=ac.createGain();
  source.buffer=contactSample(ac,kind);
@@ -259,12 +294,9 @@ function buildPipes(){
    }
  }
  // A quarter-circle centreline with a constant cross-section at each right angle.
- const trims=N.map((p,i)=>{
-   const links=adj[i];
-   if(links.length!==2)return 0;
-   const [u,v]=links.map(j=>direction(i,j));
-   if(Math.abs(dot(u,v))>1e-6)return 0;
-   const radius=Math.min(.135,...links.map(j=>norm(sub(N[j],p))*.37));
+ trims.forEach((radius,i)=>{
+   if(!radius)return;
+   const p=N[i],[u,v]=adj[i].map(j=>direction(i,j));
    const center=offset(offset(p,u,radius),v,radius),axis=cross(u,v);
    let last;
    for(let k=0;k<=8;k++){
@@ -273,7 +305,6 @@ function buildPipes(){
      if(k)join(last,current);
      last=current;
    }
-   return radius;
  });
  for(const [a,b] of E){
    const d=direction(a,b),length=norm(sub(N[b],N[a]));
@@ -377,9 +408,19 @@ function draw(){
  if(!debug){
    drawPipes();
  }else{
-   let segments=E.map(([a,b])=>({a:proj(N[a]),b:proj(N[b])})).sort((a,b)=>(a.a[2]+a.b[2])-(b.a[2]+b.b[2]));
-   ctx.lineCap='round';for(const {a,b} of segments){let depth=(a[2]+b[2])/2,wide=scale*(.18+.018*depth);ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.lineWidth=wide+3;ctx.strokeStyle='#243b46';ctx.stroke();ctx.lineWidth=wide;ctx.strokeStyle='#6b9aa5';ctx.stroke();ctx.lineWidth=wide*.59;ctx.strokeStyle='#20343f';ctx.stroke()}
-   N.forEach((p,i)=>{let a=proj(p);ctx.beginPath();ctx.arc(a[0],a[1],i===0||i===goal?scale*.11:scale*.050,0,Math.PI*2);ctx.fillStyle=i===0?'#ffbb70':i===goal?'#86e2bd':'#6b9aa5';ctx.fill()});
+   function halfTurn(node,from){
+     const r=trims[node];
+     if(!r)return [proj(N[node])];
+     const to=adj[node].find(j=>j!==from);
+     const turn={node,r,u:direction(node,from),v:direction(node,to)};
+     return Array.from({length:5},(_,k)=>proj(onArc(turn,k*Math.PI/16)));
+   }
+   let segments=E.map(([i,j])=>{
+     const path=halfTurn(i,j).reverse().concat(halfTurn(j,i));
+     return {a:path[0],b:path.at(-1),path};
+   }).sort((a,b)=>(a.a[2]+a.b[2])-(b.a[2]+b.b[2]));
+   ctx.lineCap='round';for(const {a,b,path} of segments){let depth=(a[2]+b[2])/2,wide=scale*(.18+.018*depth);ctx.beginPath();ctx.moveTo(a[0],a[1]);for(const p of path)ctx.lineTo(p[0],p[1]);ctx.lineJoin="round";ctx.lineWidth=wide+3;ctx.strokeStyle='#243b46';ctx.stroke();ctx.lineWidth=wide;ctx.strokeStyle='#6b9aa5';ctx.stroke();ctx.lineWidth=wide*.59;ctx.strokeStyle='#20343f';ctx.stroke()}
+   N.forEach((p,i)=>{if(trims[i])return;let a=proj(p);ctx.beginPath();ctx.arc(a[0],a[1],i===0||i===goal?scale*.11:scale*.050,0,Math.PI*2);ctx.fillStyle=i===0?'#ffbb70':i===goal?'#86e2bd':'#6b9aa5';ctx.fill()});
    let p=proj(position()),r=scale*.065*5/(5-p[2]),g=ctx.createRadialGradient(p[0]-r*.3,p[1]-r*.4,0,p[0],p[1],r);g.addColorStop(0,'#fff');g.addColorStop(.7,'#b3c5d3');g.addColorStop(1,'#596a7b');ctx.beginPath();ctx.arc(p[0],p[1],r,0,Math.PI*2);ctx.fillStyle=g;ctx.fill();ctx.strokeStyle='#fff9';ctx.lineWidth=1;ctx.stroke();ctx.lineCap='butt';
  }
 }
@@ -479,7 +520,11 @@ function frame(t){
  if(noiseGain&&audioCtx.state==='running'){
    const now=audioCtx.currentTime;
    const duck=lastHit && performance.now()-lastHit.time<100 ? .36 : 1;
-   noiseGain.gain.setTargetAtTime(hasSound&&started&&!won?duck*rollingGain(speed()):0,now,.008);
+   // Ease the rolling texture in and out with side pressure. No strike at the apex.
+   const v=speed(),turn=ball.turn;
+   const pressure=turn?Math.sin(2*ball.s/turn.r)*Math.min(1,v*v/(turn.r*12)):0;
+   rollFilter.frequency.setTargetAtTime(850+900*pressure*materials[finish].pitch,now,.018);
+   noiseGain.gain.setTargetAtTime(hasSound&&started&&!won?duck*rollingGain(v)*(1+.23*pressure):0,now,.008);
    if(pan)pan.pan.setTargetAtTime(clamp(world(position())[0]*.75,-1,1),now,.06);
  }
  draw();
