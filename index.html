@@ -58,7 +58,7 @@ const finishes=[
  ['#737d88','#b1bcc4','#d9dee0','#fffef9','#f1f0eb','#e5e4dd','#bfc4c6','#919ca4']
 ];
 const initialOrientation=()=>mm(rot(0,-.29),rot(1,-.45));let manual=initialOrientation(),debug=new URLSearchParams(location.search).has('test'),started=false,won=false,hasSound=true,accumulator=0;
-let ball=initialBall(), audioCtx=null,noiseGain=null,pan=null,lastClick=0;
+let ball=initialBall(), audioCtx=null,noiseGain=null,pan=null,lastHit=null;
 function orient(){return manual}
 function gravity(){return mv(tr(orient()),[0,1,0])}
 function position(){if(ball.node!==null)return N[ball.node];let a=N[ball.a],b=N[ball.b];return add(a,sc(unit(sub(b,a)),ball.s))}
@@ -72,7 +72,8 @@ function reset(){
  ball=initialBall();
  manual=initialOrientation();
  won=started=false;
- accumulator=lastClick=0;
+ accumulator=0;
+ lastHit=null;
  $('win').hidden=true;
 }
 function direction(a,b){return unit(sub(N[b],N[a]))}
@@ -96,11 +97,12 @@ function arrive(node,from,v,g){
  if(next&&next.b!==from){
    const keep=.34+.62*next.alignment;
    depart(node,next.b,v*keep);
-   if(next.alignment<.9)impact(v*.65);
+   if(adj[node].length>2)impact(v,'junction');
+   else if(next.alignment<.9)impact(v,'bend');
    return;
  }
  // Below the bounce threshold the ball settles without chattering.
- impact(v);
+ impact(v,'wall');
  if(v>=MIN_BOUNCE)depart(node,from,v*REBOUND);
  else if(next)depart(node,from,0);
 }
@@ -173,8 +175,60 @@ function resumeAudio(){
 document.addEventListener('visibilitychange',resumeAudio);
 window.addEventListener('pageshow',resumeAudio);
 window.addEventListener('focus',resumeAudio);
-function impact(v){if(v<.18||Date.now()-lastClick<90)return;lastClick=Date.now();if(navigator.vibrate)navigator.vibrate(Math.round(clamp(v*18,8,35)));if(!hasSound||audioCtx?.state!=='running')return;try{let t=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='triangle';o.frequency.setValueAtTime(360+v*110,t);o.frequency.exponentialRampToValueAtTime(90,t+.08);g.gain.setValueAtTime(clamp(v*.15,.03,.345),t);g.gain.exponentialRampToValueAtTime(.0001,t+.11);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(t+.12)}catch{}}
-function success(){impact(2);$('win').hidden=false}
+// Short contact transients and decaying pipe resonances, cached per material.
+const materials=[
+ {pitch:1,decay:1},      // steel
+ {pitch:.78,decay:1.28}, // copper
+ {pitch:1.32,decay:.64}  // ceramic
+];
+const hits={
+ junction:{hz:1130,tail:.036,level:.58,echo:.047},
+ bend:{hz:860,tail:.025,level:.39,echo:0},
+ wall:{hz:490,tail:.058,level:.68,echo:0},
+ exit:{hz:1420,tail:.068,level:.48,echo:0}
+};
+const samplesByHit=new Map();
+function contactSample(ac,kind){
+ const key=ac.sampleRate+'-'+finish+'-'+kind;
+ if(samplesByHit.has(key))return samplesByHit.get(key);
+ const hit=hits[kind],material=materials[finish];
+ const decay=hit.tail*material.decay,omega=2*Math.PI*hit.hz*material.pitch;
+ const buffer=ac.createBuffer(1,Math.ceil((6*decay+hit.echo)*ac.sampleRate),ac.sampleRate);
+ const data=buffer.getChannelData(0);
+ function strike(t){
+   const x=omega*t;
+   const body=Math.sin(x)*Math.exp(-t/decay);
+   const ring=.62*Math.sin(2.38*x)*Math.exp(-2*t/decay);
+   const click=(Math.random()-.5)*1.45*Math.exp(-t/.002);
+   return (body+ring+click)*Math.min(1,t/.00045);
+ }
+ let peak=0;
+ for(let i=0;i<data.length;i++){
+   const t=i/ac.sampleRate;
+   data[i]=strike(t)+(hit.echo && t>=hit.echo ? .72*strike(t-hit.echo) : 0);
+   peak=Math.max(peak,Math.abs(data[i]));
+ }
+ for(let i=0;i<data.length;i++)data[i]/=peak;
+ samplesByHit.set(key,buffer);
+ return buffer;
+}
+function impact(v,kind){
+ const time=performance.now();
+ // Suppress tiny repeat contacts at the same stop, never a different junction.
+ if(kind!=='exit'&&lastHit?.node===ball.a&&time-lastHit.time<200&&v<.55)return;
+ lastHit={node:ball.a,time};
+ const strength=clamp(v/2.2,0,1);
+ if(navigator.vibrate&&kind!=='bend')navigator.vibrate(Math.round(9+20*strength));
+ if(!hasSound||audioCtx?.state!=='running')return;
+ const ac=audioCtx,source=ac.createBufferSource(),gain=ac.createGain();
+ source.buffer=contactSample(ac,kind);
+ source.playbackRate.value=.94+.09*strength;
+ gain.gain.value=hits[kind].level*(.65+.35*strength);
+ source.connect(gain);
+ gain.connect(pan||ac.destination);
+ source.start();
+}
+function success(){impact(2,'exit');$('win').hidden=false}
 
 let W=320,H=320,D=1;function resize(){const r=canvas.getBoundingClientRect();D=Math.min(2,window.devicePixelRatio||1);W=r.width;H=r.height;canvas.width=Math.round(W*D);canvas.height=Math.round(H*D);ctx.setTransform(D,0,0,D,0,0)}new ResizeObserver(resize).observe(canvas);resize();
 let view=I(),scale=1;
@@ -318,7 +372,8 @@ function frame(t){
  advance(dt,gravity());
  if(noiseGain&&audioCtx.state==='running'){
    const now=audioCtx.currentTime;
-   noiseGain.gain.setTargetAtTime(hasSound&&started&&!won?rollingGain(speed()):0,now,.008);
+   const duck=lastHit && performance.now()-lastHit.time<100 ? .36 : 1;
+   noiseGain.gain.setTargetAtTime(hasSound&&started&&!won?duck*rollingGain(speed()):0,now,.008);
    if(pan)pan.pan.setTargetAtTime(clamp(world(position())[0]*.75,-1,1),now,.06);
  }
  draw();
