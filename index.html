@@ -7,6 +7,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:#111720;font-family:system-ui,-apple-system,sans-serif}
 body{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 43%,#29353f 0%,#111720 75%);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+body.diamond{background:radial-gradient(ellipse at 50% 46%,#162d50,#07142b 62%,#02091a)}
 main{width:100%;height:100%;height:100dvh;position:relative;display:grid;place-items:stretch}
 canvas{display:block;width:100%;height:100%;min-height:0;touch-action:none;cursor:grab;outline:none}
 canvas:active{cursor:grabbing}
@@ -23,8 +24,8 @@ canvas:active{cursor:grabbing}
 .eye-icon:after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:5px;height:5px;border:1.3px solid currentColor;border-radius:50%}
 .win{bottom:max(86px,calc(env(safe-area-inset-bottom) + 80px))}
 .lab{position:absolute;top:max(16px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:8px}.lab select{font:500 14px system-ui;color:#e3edf2;background:#1a2530;border:1px solid #485661;border-radius:20px;padding:10px 12px;max-width:45vw}.lab select:focus-visible{outline:2px solid #86e2bd}</style></head>
-<body><main>
-<div class="lab"><select id="track" aria-label="Circuit"><option>Initiation</option><option>Bifurcation</option><option selected>Original</option></select><select id="finish" aria-label="Finition"><option>Acier satiné</option><option>Cuivre poli</option><option>Céramique</option></select></div><canvas id="cube" aria-label="Circuit de tuyaux opaques. Faites glisser un doigt pour le faire pivoter." role="img"></canvas>
+<body class="diamond"><main>
+<div class="lab"><select id="track" aria-label="Circuit"><option>Initiation</option><option>Bifurcation</option><option>Original</option><option selected>Vertige</option></select><select id="finish" aria-label="Finition"><option>Acier satiné</option><option>Cuivre poli</option><option>Céramique</option><option selected>Diamant blanc</option></select></div><canvas id="cube" aria-label="Circuit de tuyaux opaques. Faites glisser un doigt pour le faire pivoter." role="img"></canvas>
 <div class="win" id="win" hidden aria-live="polite"><strong>Bille libérée !</strong></div>
 <nav class="dock" aria-label="Commandes de jeu">
 <button id="restart" title="Recommencer" aria-label="Recommencer"><span class="reset-icon" aria-hidden="true">↻</span></button>
@@ -45,8 +46,15 @@ const edges=[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,8],[8,9],[1,10],[10,11
 const levels=[
 [[[0,-1,0],[0,-.52,0],[.57,-.52,0],[.57,.14,0],[-.44,.14,0],[-.44,.93,0]],5,[]],
 [[[0,-1,0],[0,-.55,0],[.52,-.55,0],[.52,-.55,.52],[.52,.25,.52],[-.42,.25,.52],[-.42,.25,-.44],[-.42,.94,-.44],[-.6,-.55,0],[-.6,-.55,-.5],[.52,.25,-.32]],7,[[1,8],[8,9],[4,10]]],
-[original,9,edges.slice(9)]];
-let N,E,adj,trims,goal,finish=0;
+[original,9,edges.slice(9)],
+// Vertige — the return leg climbs behind the middle crossing.
+[[[-.37,-1,-.22],[-.37,-.61,-.22],[.53,-.61,-.22],[.53,-.61,.49],
+  [.53,-.05,.49],[-.58,-.05,.49],[-.58,-.05,-.53],[-.58,.54,-.53],
+  [.38,.54,-.53],[.38,.06,-.53],[.38,.06,.02],[.38,.65,.02],
+  [-.18,.65,.02],[-.18,.99,.02],
+  [-.85,-.61,-.22],[.53,.39,.49],[-.58,-.49,-.53],[.84,.54,-.53],[.38,.06,.87]],
+ 13,[[1,14],[4,15],[6,16],[8,17],[10,18]]]];
+let N,E,adj,trims,goal,finish=3;
 function loadTrack(i){
  N=levels[i][0];goal=levels[i][1];E=Array.from({length:goal},(_,j)=>[j,j+1]).concat(levels[i][2]);
  adj=N.map(()=>[]);E.forEach(([a,b])=>{adj[a].push(b);adj[b].push(a)});
@@ -56,13 +64,13 @@ function loadTrack(i){
    return Math.min(.135,...links.map(j=>norm(sub(N[j],p))*.37));
  });
 }
-loadTrack(2);
+loadTrack(3);
 const finishes=[
  null, // Satin steel uses a studio reflection map.
  ['#73351f','#e69057','#fff1ce','#f7b077','#b95a31','#76351f','#4f2116','#d88755'],
  ['#737d88','#b1bcc4','#d9dee0','#fffef9','#f1f0eb','#e5e4dd','#bfc4c6','#919ca4']
 ];
-const initialOrientation=()=>mm(rot(0,-.29),rot(1,-.45));let manual=initialOrientation(),debug=new URLSearchParams(location.search).has('test'),started=false,won=false,hasSound=true,accumulator=0;
+const initialOrientation=()=>N===levels[3][0]?mm(rot(0,-.48),rot(1,.59)):mm(rot(0,-.29),rot(1,-.45));let manual=initialOrientation(),debug=new URLSearchParams(location.search).has('test'),started=false,won=false,hasSound=true,accumulator=0;
 let ball=initialBall(), audioCtx=null,noiseGain=null,rollFilter=null,pan=null,lastHit=null;
 function orient(){return manual}
 function gravity(){return mv(tr(orient()),[0,1,0])}
@@ -217,7 +225,8 @@ window.addEventListener('focus',resumeAudio);
 const materials=[
  {pitch:1,decay:1},      // steel
  {pitch:.78,decay:1.28}, // copper
- {pitch:1.32,decay:.64}  // ceramic
+ {pitch:1.32,decay:.64}, // ceramic
+ {pitch:1,decay:1}        // diamond retains the reference sound
 ];
 const hits={
  wall:{hz:490,tail:.058,level:.68},
@@ -294,7 +303,46 @@ function steelMap(){
  }
  return map;
 }
-const surfaces=[{reflection:steelMap(),collar:true},{},{}];
+// Polished opaque stone. Dispersion is restricted to the shoulders of the
+// reflected strip lights, so it travels with the viewing angle.
+function diamondMap(){
+ const map=new Uint32Array(65536);
+ const band=(x,w)=>Math.exp(-x*x/(w*w));
+ for(let k=0;k<map.length;k++){
+   const x=((k&255)-128)/127,y=((k>>8)-128)/127;
+   const z=Math.sqrt(Math.max(0,1-x*x-y*y));
+   const u=.58*x+.815*y,v=.815*x-.58*y;
+   const base=101+87*z-52*u+25*band(z-.31,.13)+25*band(v+.74,.19);
+   const white=73*band(u+.35,.077)+46*band(v-.55,.09)+15*band(u+.39,.26);
+   const prism=(band(v-.28,.33)+band(v+.62,.22))*band(u+.20,.115);
+   const phase=48*(u+.2)+v*3;
+   const channel=(t,shift)=>clamp(base+white+t+prism*55*Math.cos(phase+shift),0,255)|0;
+   map[k]=(channel(-9,0)<<16)|(channel(0,2.1)<<8)|channel(20,4.2);
+ }
+ return map;
+}
+// Tileable mineral grain sampled in object space, fixed to the rotating pipe.
+function mineralGrain(){
+ const table=new Float32Array(65536);
+ let seed=127;
+ for(const spacing of [32,16,8,4,2]){
+   const n=256/spacing,field=new Float32Array(n*n);
+   for(let i=0;i<field.length;i++){
+     seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+     field[i]=seed/4294967296-.5;
+   }
+   for(let k=0;k<table.length;k++){
+     const x=(k&255)/spacing,y=(k>>8)/spacing,i=x|0,j=y|0;
+     const a=x-i,b=y-j,r=(i+1)%n,h=(j+1)%n;
+     const value=(field[j*n+i]*(1-a)+field[j*n+r]*a)*(1-b)
+                +(field[h*n+i]*(1-a)+field[h*n+r]*a)*b;
+     table[k]+=.067*(Math.abs(value)-.17);
+   }
+ }
+ return table;
+}
+const surfaces=[{reflection:steelMap(),collar:true},{},{},
+ {reflection:diamondMap(),grain:mineralGrain()}];
 function buildPipes(){
  const surface=surfaces[finish];
  const vertices=[],faces=[];
@@ -348,6 +396,9 @@ function buildPipes(){
          join(end(.09,R*1.17,tint,normal),end(.09,R,tint,normal));
          join(end(0,R*1.17,tint,normal),end(0,R*.77,tint,normal));
          join(end(.001,R*.78,-1,normal,.055),end(.001,0,-1,normal,.055));
+       }else if(surface.grain){
+         join(end(0,R,-1,null,.92),end(-.006,R*.94,-1,normal,1.12));
+         join(end(-.006,R*.94,-1,normal,.91),end(-.006,0,-1,normal,.98));
        }else if(surface.collar){
          // Closed stop with a bevel and a shallow recessed face.
          join(end(0,R,-1,null,.85),end(-.006,R*.92,-1,normal,1.35));
@@ -356,6 +407,7 @@ function buildPipes(){
          join(end(-.002,R*.71,-1,normal,.82),end(-.002,0,-1,normal,.97));
        }else join(end(0,R,-1,normal,.83),end(0,0,-1,normal,.83));
      }
+     if(surface.grain)continue;
      const s=Math.max(trims[i]+.004,Math.min(.143,length*.43));
      if(s+.014>=length*.5)continue;
      if(surface.collar){
@@ -394,7 +446,7 @@ function buildPipes(){
      vertex.light*=1-.48*occlusion;
    }
  }
- return {vertices,faces,track:N,surface,projected:vertices.map(()=>new Float32Array(6))};
+ return {vertices,faces,track:N,surface,projected:vertices.map(()=>new Float32Array(surface.grain?8:6))};
 }
 const layer=document.createElement('canvas'),layerCtx=layer.getContext('2d');
 let mesh,pixels,depthBuffer,previousFinish;
@@ -422,6 +474,10 @@ function drawPipes(){
    q[1]=side*.5+(d*x+e*y+f*z)*scale*ratio*q[2];
    if(surface.reflection&&material<0){
      const nx=a*n[0]+b*n[1]+c*n[2],ny=d*n[0]+e*n[1]+f*n[2];
+     if(surface.grain){
+       q[6]=512+176*x+103*z;
+       q[7]=512+173*y-119*z;
+     }
      q[3]=128+127*nx;
      q[4]=128+127*ny;
      q[5]=light*clamp(.97+.52*(q[2]-1),.79,1.11);
@@ -455,9 +511,15 @@ function drawPipes(){
        const r=w*A[3]+u*B[3]+v*C[3],g=w*A[4]+u*B[4]+v*C[4],b=w*A[5]+u*B[5]+v*C[5];
        if(map){
          const color=map[((g+.5|0)<<8)+(r+.5|0)];
-         data[k*4]=(color>>16)*b;
-         data[k*4+1]=(color>>8&255)*b;
-         data[k*4+2]=(color&255)*b;
+         let gain=b;
+         if(surface.grain){
+           const tx=(w*A[6]+u*B[6]+v*C[6])&255;
+           const ty=(w*A[7]+u*B[7]+v*C[7])&255;
+           gain*=1+surface.grain[ty*256+tx];
+         }
+         data[k*4]=(color>>16)*gain;
+         data[k*4+1]=(color>>8&255)*gain;
+         data[k*4+2]=(color&255)*gain;
        }else{
          data[k*4]=r;data[k*4+1]=g;data[k*4+2]=b;
        }
@@ -583,7 +645,7 @@ $('restart').addEventListener('click',()=>{reset();unlock()});
 $('test-toggle').addEventListener('click',()=>{debug=!debug;updateControls()});
 updateControls();
 $('track').onchange=e=>{loadTrack(e.target.selectedIndex);reset();unlock()};
-$('finish').onchange=e=>{finish=e.target.selectedIndex};
+$('finish').onchange=e=>{finish=e.target.selectedIndex;document.body.classList.toggle('diamond',!!surfaces[finish].grain)};
 let last=performance.now();
 function frame(t){
  const dt=clamp((t-last)/1000,0,.05);
