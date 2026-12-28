@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#111720"><title>Labyrinthe invisible — Atelier</title>
+<meta name="theme-color" content="#111720"><title>ABSON — Au bout du son</title>
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:#111720;font-family:system-ui,-apple-system,sans-serif}
@@ -35,6 +35,33 @@ canvas:active{cursor:grabbing}
 <button id="test-toggle" title="Voir la bille (test)" aria-label="Voir la bille (test)" aria-pressed="false"><span class="eye-icon" aria-hidden="true"></span></button>
 </nav>
 </main>
+<style>
+#intro{position:fixed;inset:0;z-index:10;background:radial-gradient(ellipse at 50% 40%,#0b2244 0%,#040e25 43%,#010617 85%);color:#fffaf0;display:grid;place-items:center;text-align:center;--size:min(95vw,80dvh,630px)}
+#brand{width:var(--size);transform:translateY(-5dvh)}
+#signal{height:auto;cursor:default}
+#name{font:900 calc(var(--size)*.134)/1.08 system-ui,sans-serif;letter-spacing:.115em;padding-left:.115em;margin:0}
+#signature{font-size:calc(var(--size)*.052);letter-spacing:.14em;padding-left:.14em;color:#a6e5f7;margin:.4em 0}
+#intro button{border:0;font:600 16px system-ui;cursor:pointer;min-height:44px;touch-action:manipulation}
+#actions{position:absolute;bottom:max(9dvh,env(safe-area-inset-bottom));display:grid;justify-items:center;gap:6px}
+#intro .solid{border-radius:28px;padding:14px 30px;background:linear-gradient(115deg,#89ffca,#49ebdf);color:#001d2b;box-shadow:0 6px 38px #22eec42e;display:flex;align-items:center;gap:11px}
+#intro .quiet{color:#c0dded;background:none;padding:8px 18px;font-size:14px}
+#skip{position:absolute;right:4vw;top:max(12px,env(safe-area-inset-top))}
+#intro button:active{transform:scale(.97)}
+@media(max-height:650px){#intro{--size:65dvh}#brand{transform:translateY(-9dvh)}#actions{bottom:4dvh;display:flex}}
+</style>
+<section id="intro" aria-label="Accueil ABSON">
+ <div id="brand">
+  <canvas id="signal" width="1400" height="680" aria-hidden="true"></canvas>
+  <div id="wordmark"><h1 id="name">ABSON</h1><p id="signature">Au bout du son</p></div>
+ </div>
+ <div id="actions">
+  <button class="solid" id="listen"><svg width="21" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M2 10v2m4.5-6v10M11 2v18m4.5-14v10M20 9v4"/></svg>Écouter l’intro</button>
+  <button class="solid" id="play" hidden>Jouer</button>
+  <button class="quiet" id="again" hidden>Revoir l’intro</button>
+ </div>
+ <button class="quiet" id="skip">Passer</button>
+</section>
+
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -775,7 +802,7 @@ function release(e){
 }
 for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,release);
 window.addEventListener('blur',clearGesture);
-window.addEventListener('keydown',e=>{let m={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[1,-1],ArrowRight:[1,1],q:[2,-1],e:[2,1]};if(m[e.key]){e.preventDefault();manual=mm(rot(m[e.key][0],m[e.key][1]*.13),manual);engage()}else if(e.key==='r')reset()});
+window.addEventListener('keydown',e=>{if($('intro'))return;let m={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[1,-1],ArrowRight:[1,1],q:[2,-1],e:[2,1]};if(m[e.key]){e.preventDefault();manual=mm(rot(m[e.key][0],m[e.key][1]*.13),manual);engage()}else if(e.key==='r')reset()});
 function updateControls(){
  $('test-toggle').setAttribute('aria-pressed',String(debug));let testLabel=debug?'Rendre les tuyaux opaques':'Voir la bille (test)';$('test-toggle').setAttribute('aria-label',testLabel);$('test-toggle').title=testLabel;
 }
@@ -809,6 +836,123 @@ function frame(t){
  draw();
  requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame);
+// The title sequence owns its sound source, never the active game's gain.
+function launchIntro(){
+ const screen=$('intro'),game=document.querySelector('main'),signal=$('signal'),c=signal.getContext('2d');
+ const title=$('wordmark'),reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+ if(debug){screen.remove();return}
+ game.inert=true;
+ const pipe=document.createElement('canvas'),p=pipe.getContext('2d');
+ pipe.width=signal.width;pipe.height=signal.height;
+ p.scale(2,2);c.scale(2,2);
+ const path=new Path2D('M46 170 H99 C125 170 128 144 148 144 S172 196 194 196 S220 109 244 109 S271 231 294 231 S321 38 346 38 S374 302 399 302 S426 110 450 110 S477 229 500 229 S525 144 546 144 S573 170 600 170 H654');
+ // Layered enamel with a soft key light and a fine chromatic edge.
+ p.lineJoin=p.lineCap='round';
+ for(const [dy,width,color] of [[3,34,'#51617e'],[1,34,'#b1b8dc'],[0,32,'#d0ecff'],[2,29,'#a8b7d4'],[0,26,'#d0ccec'],[-2,23,'#edf4ff'],[-4,16,'#fbfcff'],[-6,7,'#fff'],[-8,2,'#d3faff']]){
+   p.save();p.translate(0,dy);p.strokeStyle=color;p.lineWidth=width;p.stroke(path);p.restore();
+ }
+ function ellipse(x,y,rx,ry,fill){
+   p.fillStyle=fill;p.beginPath();p.ellipse(x,y,rx,ry,0,0,Math.PI*2);p.fill();
+ }
+ function port(x,sign,stops){
+   const grad=p.createLinearGradient(0,147,0,193);
+   stops.forEach((s,i)=>grad.addColorStop(i/(stops.length-1),s));
+   for(let j=12;j>=0;j--)ellipse(x+sign*j,170,13,22,grad);
+   ellipse(x,170,13,22,stops[2]);ellipse(x,170,10,17,stops.at(-1));ellipse(x-sign,170,9,15,'#02091a');
+ }
+ port(42,1,['#fa900d','#ffe997','#ff9822','#cf5304','#762407']);
+ port(658,-1,['#2ae89d','#ceffdb','#4dffa5','#12bb82','#00524f']);
+ const step=(x)=>clamp(x,0,1);
+ let source,bus,buffer,energy,animation,playing=false,origin,clock;
+ function makeRoll(ac){
+   const rate=ac.sampleRate;
+   buffer=ac.createBuffer(2,3*rate,rate);
+   const L=buffer.getChannelData(0),R=buffer.getChannelData(1);
+   const exit=contactSample(ac,'exit').getChannelData(0);
+   let smooth=0,body=0;
+   for(let i=0;i<L.length;i++){
+     const t=i/rate,x=step((t-.24)/2.02),sweep=Math.sin(5*Math.PI*x)**2;
+     const env=step(x*16)*step((1-x)*18);
+     const speed=.65+.26*Math.sin(x*11+.4)+.24*sweep;
+     smooth+=(Math.random()*2-1-smooth)*(1-Math.exp(-6283*(speed+.35)/rate));
+     body+=(smooth-body)*(1-Math.exp(-1750/rate));
+     const roll=(smooth+body)*rollingGain(speed*2.7)*env*(.8+.28*sweep);
+     const ping=exit[i-Math.round(2.26*rate)]||0;
+     const panAngle=.27+1.03*x;
+     L[i]=roll*Math.cos(panAngle)+ping*.19;
+     R[i]=roll*Math.sin(panAngle)+ping*.43;
+   }
+   // RMS for each 10 ms window of the actual stereo playback.
+   energy=Array.from({length:300},(_,j)=>{
+     let sum=0;
+     for(let i=Math.floor(j*rate/100);i<(j+1)*rate/100;i++)sum+=L[i]**2+R[i]**2;
+     return Math.sqrt(sum*50/rate);
+   });
+ }
+ function paint(t,idle=false){
+   const x=step((t-.24)/2.02),amp=energy?.[Math.floor(t*100)]??.05;
+   const glow=step((t-.24)*8)*step((2.72-t)*3);
+   c.clearRect(0,0,700,340);
+   c.globalAlpha=idle||reduced?1:step(t/.22);
+   const ink=c.createLinearGradient(0,10,0,330);
+   ink.addColorStop(0,'#31ffe4');ink.addColorStop(.52,'#36c1ff');ink.addColorStop(1,'#16e4b7');
+   c.save();c.lineWidth=4;c.lineCap='round';c.strokeStyle=ink;c.shadowBlur=14;c.shadowColor='#12d7ff';
+   for(let i=0;i<83;i++){
+     const u=i/82,k=44+612*u;
+     const shape=Math.sin(Math.PI*u)**.7*(.43+.57*Math.sin(u*19+.73)**2)*(.72+.28*Math.sin(i*12.2)**2);
+     const burst=Math.exp(-((u-x)**2)/.018)*glow;
+     const h=2+shape*(idle||reduced?83:21+glow*clamp(amp*600,0,64))+burst*clamp(amp*920,0,93);
+     c.globalAlpha=(idle||reduced ? .72 :step(t*6)*(.35+burst*.65));
+     c.beginPath();c.moveTo(k,170-h);c.lineTo(k,170+h);c.stroke();
+   }
+   c.restore();
+   if(!idle&&!reduced){
+     const flash=Math.exp(-(((t-2.29)/.14)**2));
+     c.shadowColor=flash>.1?'#48ffba':'#00aaff';c.shadowBlur=14+flash*48;
+   }
+   c.drawImage(pipe,0,0,700,340);c.shadowBlur=0;c.globalAlpha=1;
+   const show=idle||reduced?1:step((t-2.27)/.42);
+   title.style.opacity=show;title.style.transform='translateY('+((1-show)*9)+'px)';
+ }
+ function stop(){
+   cancelAnimationFrame(animation);
+   if(source){
+     const now=audioCtx.currentTime;
+     bus.gain.setTargetAtTime(0,now,.004);
+     source.stop(now+.025);source=null;
+   }
+   playing=false;
+ }
+ function tick(){
+   if(!playing)return;
+   const elapsed=(performance.now()-origin)/1000;
+   const t=source&&audioCtx.state==='running'&&elapsed<3.25?audioCtx.currentTime-clock:elapsed;
+   if(t<3){paint(Math.max(0,t));animation=requestAnimationFrame(tick);return}
+   stop();paint(3,true);$('actions').hidden=false;
+   $('listen').hidden=$('skip').hidden=true;$('play').hidden=$('again').hidden=false;
+ }
+ function begin(){
+   if(playing)return;
+   unlock();playing=true;$('actions').hidden=true;$('skip').hidden=false;
+   if(audioCtx&&audioCtx.state!=='closed'){
+     try{
+       if(!buffer)makeRoll(audioCtx);
+       source=audioCtx.createBufferSource();bus=audioCtx.createGain();
+       source.buffer=buffer;source.connect(bus);bus.connect(audioCtx.destination);
+       clock=audioCtx.currentTime;source.start(clock);
+     }catch{source=null}
+   }
+   origin=performance.now();tick();
+ }
+ function enter(){
+   stop();screen.remove();game.inert=false;
+   last=performance.now();requestAnimationFrame(frame);
+ }
+ $('listen').onclick=$('again').onclick=begin;
+ $('skip').onclick=$('play').onclick=enter;
+ paint(0,true);
+}
+if(debug)requestAnimationFrame(frame);
+launchIntro();
 </script>
 </body></html>
