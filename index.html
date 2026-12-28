@@ -12,7 +12,7 @@ main{width:100%;height:100%;height:100dvh;position:relative;display:grid;place-i
 canvas{display:block;width:100%;height:100%;min-height:0;touch-action:none;cursor:grab;outline:none}
 canvas:active{cursor:grabbing}
 .win{pointer-events:none;position:absolute;bottom:max(28px,calc(env(safe-area-inset-bottom) + 18px));left:0;right:0;text-align:center;color:#e5fff2;text-shadow:0 2px 12px #111720}
-.win strong{display:block;font-size:22px;font-weight:650}.win span{display:block;font-size:13px;margin-top:8px;color:#b9d1c7}
+.win strong{display:block;font-size:22px;font-weight:650}.win span:not([hidden]){display:block;font-size:13px;margin-top:8px;color:#b9d1c7}
 [hidden]{display:none!important}
 
 .dock{position:absolute;z-index:3;left:50%;bottom:max(14px,calc(env(safe-area-inset-bottom) + 10px));transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:5px;border:1px solid #48566166;border-radius:32px;background:#1a2530c9;box-shadow:0 6px 25px #0003;backdrop-filter:blur(14px)}
@@ -23,10 +23,13 @@ canvas:active{cursor:grabbing}
 .eye-icon{display:inline-block;width:19px;height:12px;border:1.6px solid currentColor;border-radius:70% 15% 70% 15%;transform:rotate(45deg);position:relative}
 .eye-icon:after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:5px;height:5px;border:1.3px solid currentColor;border-radius:50%}
 .win{bottom:max(86px,calc(env(safe-area-inset-bottom) + 80px))}
-.lab{position:absolute;top:max(16px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:8px}.lab select{font:500 14px system-ui;color:#e3edf2;background:#1a2530;border:1px solid #485661;border-radius:20px;padding:10px 12px;max-width:46vw}@media(max-width:370px){.lab select{padding-inline:6px;font-size:13px}}.lab select:focus-visible{outline:2px solid #86e2bd}</style></head>
+.lab{position:absolute;top:max(16px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:8px}.lab select{font:500 14px system-ui;color:#e3edf2;background:#1a2530;border:1px solid #485661;border-radius:20px;padding:10px 12px;max-width:46vw}@media(max-width:370px){.lab select{padding-inline:6px;font-size:13px}}.lab select:focus-visible{outline:2px solid #86e2bd}#next{pointer-events:auto;background:#143648;color:#d9fff3;border:1px solid #86e2bd88;border-radius:22px;padding:10px 18px;font:500 15px system-ui;margin-top:8px}
+#rule{position:absolute;top:max(65px,calc(env(safe-area-inset-top) + 60px));width:100%;text-align:center;pointer-events:none;color:#dae6fa;font-size:14px}
+.win.lost strong{color:#ff9797}.win.lost span{color:#e2ebff}
+</style></head>
 <body class="diamond"><main>
-<div class="lab"><select id="track" aria-label="Circuit"><option>1 · Initiation</option><option>2 · Bifurcation</option><option>3 · Original</option><option>4 · Vertige</option><option selected>5 · Rosace</option><option>6 · Spirale</option></select><select id="finish" aria-label="Finition"><option>Acier satiné</option><option>Cuivre poli</option><option>Céramique</option><option selected>Diamant blanc</option></select></div><canvas id="cube" aria-label="Circuit de tuyaux opaques. Faites glisser un doigt pour le faire pivoter." role="img"></canvas>
-<div class="win" id="win" hidden aria-live="polite"><strong>Bille libérée !</strong></div>
+<div class="lab"><select id="track" aria-label="Circuit"><option>1 · Initiation</option><option>2 · Bifurcation</option><option>3 · Original</option><option>4 · Vertige</option><option>5 · Rosace</option><option>6 · Spirale</option><option selected>7 · Retour</option><option>8 · Écueil</option><option>9 · Abîme</option></select><select id="finish" aria-label="Finition"><option>Acier satiné</option><option>Cuivre poli</option><option>Céramique</option><option selected>Diamant blanc</option></select></div><canvas id="cube" aria-label="Circuit de tuyaux opaques. Faites glisser un doigt pour le faire pivoter." role="img"></canvas>
+<div id="rule"></div><div class="win" id="win" hidden aria-live="polite"><strong id="verdict">Bille libérée !</strong><span id="retry" hidden>↻ pour recommencer</span><button id="next" hidden>Niveau suivant</button></div>
 <nav class="dock" aria-label="Commandes de jeu">
 <button id="restart" title="Recommencer" aria-label="Recommencer"><span class="reset-icon" aria-hidden="true">↻</span></button>
 <button id="test-toggle" title="Voir la bille (test)" aria-label="Voir la bille (test)" aria-pressed="false"><span class="eye-icon" aria-hidden="true"></span></button>
@@ -43,6 +46,16 @@ const tr=m=>[m[0],m[3],m[6],m[1],m[4],m[7],m[2],m[5],m[8]];
 function rot(a,t){const c=Math.cos(t),s=Math.sin(t);return a===0?[1,0,0,0,c,-s,0,s,c]:a===1?[c,0,s,0,1,0,-s,0,c]:[c,-s,0,s,c,0,0,0,1]}
 const original=[[0,-1,0],[0,-.55,0],[.55,-.55,0],[.55,-.55,.55],[.55,.10,.55],[-.50,.10,.55],[-.50,.10,-.50],[-.50,.57,-.50],[.10,.57,-.50],[.10,1,-.50],[-.60,-.55,0],[-.60,-.55,-.55],[.55,.10,-.40],[.85,.10,-.40],[-.50,-.29,-.50],[-.50,.10,.88],[.10,.57,.45],[.10,.86,.45]];
 const edges=[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,8],[8,9],[1,10],[10,11],[4,12],[12,13],[6,14],[5,15],[8,16],[16,17]];
+// A branch attaches to one waypoint. Only its open red end is lethal.
+function advanced(path,branches){
+ const nodes=path.slice(),extra=[],danger=new Set([0]);
+ for(const [from,point,red] of branches){
+   if(red)danger.add(nodes.length);
+   extra.push([from,nodes.length]);
+   nodes.push(point);
+ }
+ return [nodes.map(p=>sc(p,.34)),path.length-1,extra,.23,danger];
+}
 const levels=[
 [[[0,-1,0],[0,-.52,0],[.57,-.52,0],[.57,.14,0],[-.44,.14,0],[-.44,.93,0]],5,[]],
 [[[0,-1,0],[0,-.55,0],[.52,-.55,0],[.52,-.55,.52],[.52,.25,.52],[-.42,.25,.52],[-.42,.25,-.44],[-.42,.94,-.44],[-.6,-.55,0],[-.6,-.55,-.5],[.52,.25,-.32]],7,[[1,8],[8,9],[4,10]]],
@@ -70,10 +83,19 @@ const levels=[
   [0,.74,0],[0,-.65,0],[0,-.65,.55],[0,-1,.55],
   [-.8,-.65,.28],[.26,-.65,-.78],[.52,-.19,-.33],[-.5,-.19,.98],
   [.35,-.19,-.57],[.27,.28,.82],[.56,.74,.29],[.32,.74,.46],[0,.74,-.25]],
- 21,[[1,22],[2,23],[4,24],[6,25],[8,26],[11,27],[13,28],[17,29],[18,30]],.255]
+ 21,[[1,22],[2,23],[4,24],[6,25],[8,26],[11,27],[13,28],[17,29],[18,30]],.255],
+advanced([[0, -3, 1], [0, -2, 1], [2, -2, 1], [2, 0, 1], [2, 2, 1], [0, 2, 1], [-2, 2, 1], [-2, 0, 1], [-2, -2, 1], [-2, -2, -1], [0, -2, -1], [2, -2, -1], [2, 0, -1], [2, 2, -1], [0, 2, -1], [-2, 2, -1], [-2, 0, -1], [-1, 0, -1], [-1, 0, 0], [-1, -1.5, 0], [1.5, -1.5, 0], [1.5, 1, 0], [0, 1, 0], [0, 1, 2], [1, 2, 2], [0, 3, 2]],
+ [[1, [-1, -2, 1]], [3, [1, 0, 1]], [5, [0, 2, 0]], [7, [-1, 0, 1]], [8, [-2, -2, 2]], [10, [0, -2, -2]], [12, [1, 0, -1]], [14, [0, 2, -2]], [16, [-2, -1, -1]], [17, [0, 0, -1]]]),
+advanced([[0, -3, -2], [0, -2, -2], [2, -2, 0], [0, -2, 2], [-2, -2, 0], [-2, -1, 0], [-2, -1, -2], [0, -1, -2], [2, -1, -2], [2, -1, 0], [2, -1, 2], [0, -1, 2], [-2, -1, 2], [-2, 1, 2], [-2, 1, 0], [-2, 1, -2], [0, 1, -2], [2, 1, -2], [2, 1, 0], [2, 1, 2], [0, 1, 2], [0, 2, 2], [-2, 2, 0], [0, 2, -2], [2, 2, 0], [2, 3, 0]],
+ [[1, [-0.8, -2, -2.8]], [2, [2.8, -2, -0.8]], [3, [0.8, -2, 2.8]], [5, [-2, -1, 1], true], [7, [0, -1, -1]], [9, [1, -1, 0]], [11, [0, -1, 1]], [14, [-1, 1, 0]], [16, [0, 1, -1]], [18, [1, 1, 0]], [20, [-1, 1, 2]], [22, [-2.8, 2, 0.8]], [24, [2.8, 2, 0.8]]]),
+advanced([[-2, -3, 0], [-2, -2, 0], [-2, -2, 2], [0, -2, 2], [2, -2, 2], [2, -2, 0], [2, -2, -2], [0, -2, -2], [0, -1, -2], [-2, -1, 0], [0, -1, 2], [2, -1, 0], [2, 0, 0], [2, 0, 2], [0, 0, 2], [-2, 0, 2], [-2, 0, 0], [-2, 0, -2], [-2, 1, -2], [0, 1, -2], [2, 1, -2], [2, 1, 0], [2, 1, 2], [-2, 1, 2], [-2, 1, 1], [-2, 1, 0], [-2, 2, 0], [0, 2, -2], [2, 2, 0], [0, 2, 2], [0, 3, 2]],
+ [[1, [-2, -2, -1]], [3, [0, -2, 1]], [5, [1, -2, 0]], [6, [2, -2, -3]], [7, [-1, -2, -2], true], [9, [-2.8, -1, 0.8]], [10, [0.8, -1, 2.8]], [11, [2.8, -1, -0.8]], [14, [0, 0, 1]], [16, [-1, 0, 0]], [19, [0, 1, -1]], [21, [1, 1, 0]], [24, [-3, 1, 1]], [25, [-2, 1, -1], true], [27, [0.8, 2, -2.8]], [28, [2.8, 2, 0.8]]])
 ];
-let N,E,adj,trims,goal,finish=3;
+let danger,level,N,E,adj,trims,goal,finish=3;
 function loadTrack(i){
+ level=i;
+ danger=levels[i][4]??new Set();
+ $('rule').textContent=['','Retour par l’entrée orange interdit','Évite l’entrée orange et la sortie rouge','Évite l’entrée orange et les deux sorties rouges'][danger.size];
  const bendRadius=levels[i][3];
  N=levels[i][0];goal=levels[i][1];E=Array.from({length:goal},(_,j)=>[j,j+1]).concat(levels[i][2]);
  adj=N.map(()=>[]);E.forEach(([a,b])=>{adj[a].push(b);adj[b].push(a)});
@@ -90,10 +112,10 @@ const finishes=[
  ['#737d88','#b1bcc4','#d9dee0','#fffef9','#f1f0eb','#e5e4dd','#bfc4c6','#919ca4']
 ];
 function initialOrientation(){
- const [pitch,yaw]=[[ -.29,-.45],[-.29,-.45],[-.29,-.45],[-.48,.59],[-.38,.72],[-.38,.72]][levels.findIndex(level=>level[0]===N)];
+ const [pitch,yaw]=[[ -.29,-.45],[-.29,-.45],[-.29,-.45],[-.48,.59],[-.38,.72],[-.38,.72],[-.32,.56],[-.25,-.2],[-.55,1.0]][level];
  return mm(rot(0,pitch),rot(1,yaw));
 }
-let manual=initialOrientation(),debug=new URLSearchParams(location.search).has('test'),started=false,won=false,hasSound=true,accumulator=0;
+let manual=initialOrientation(),debug=new URLSearchParams(location.search).has('test'),started=false,finished=false,hasSound=true,accumulator=0;
 let ball=initialBall(), audioCtx=null,noiseGain=null,rollFilter=null,pan=null,lastHit=null;
 function orient(){return manual}
 function gravity(){return mv(tr(orient()),[0,1,0])}
@@ -111,7 +133,7 @@ function position(){
  if(ball.turn)return onArc(ball.turn,ball.s/ball.turn.r);
  if(ball.node!==null)return N[ball.node];let a=N[ball.a],b=N[ball.b];return add(a,sc(unit(sub(b,a)),ball.s))}
 function speed(){return ball.node!==null?0:Math.abs(ball.v)}
-function engage(){if(!started&&!won){started=true;unlock()}}
+function engage(){if(!started&&!finished){started=true;unlock()}}
 const STEP=1/120, GRAVITY=4.3, RESISTANCE=.16, DRAG=.62;
 const REBOUND=.25, MIN_BOUNCE=.55;
 function initialBall(){return {a:0,b:1,s:.07,v:0,node:null}}
@@ -119,7 +141,7 @@ function reset(){
  clearGesture();
  ball=initialBall();
  manual=initialOrientation();
- won=started=false;
+ finished=started=false;
  accumulator=0;
  lastHit=null;
  $('win').hidden=true;
@@ -140,7 +162,7 @@ function choose(node,g,incoming=null,v=0){
 function depart(a,b,v){ball={a,b,s:0,v,node:null}}
 function arrive(node,from,v,g){
  ball={node,a:node,b:node,s:0,v:0};
- if(node===goal){won=true;success();return}
+ if(node===goal||danger.has(node)){endRun(node);return}
  const incoming=direction(from,node);
  const next=choose(node,g,incoming,v);
  // A side opening is silent when the pipe continues ahead.
@@ -190,9 +212,9 @@ function move(dt,g){
  }
 }
 function advance(dt,g){
- if(!started||won)return;
+ if(!started||finished)return;
  accumulator+=dt;
- while(accumulator+1e-10>=STEP&&!won){
+ while(accumulator+1e-10>=STEP&&!finished){
    accumulator-=STEP;
    move(STEP,g);
  }
@@ -253,6 +275,7 @@ const materials=[
 ];
 const hits={
  wall:{hz:490,tail:.058,level:.68},
+ loss:{hz:245,tail:.135,level:.61},
  exit:{hz:1420,tail:.068,level:.48}
 };
 const samplesByHit=new Map();
@@ -283,7 +306,7 @@ function contactSample(ac,kind){
 function impact(v,kind){
  const time=performance.now();
  // Suppress tiny repeat contacts at the same stop, never a different junction.
- if(kind!=='exit'&&lastHit?.node===ball.a&&time-lastHit.time<200&&v<.55)return;
+ if(kind==='wall'&&lastHit?.node===ball.a&&time-lastHit.time<200&&v<.55)return;
  lastHit={node:ball.a,time};
  const strength=clamp(v/2.2,0,1);
  if(navigator.vibrate)navigator.vibrate(Math.round(9+20*strength));
@@ -296,7 +319,16 @@ function impact(v,kind){
  gain.connect(pan||ac.destination);
  source.start();
 }
-function success(){impact(2,'exit');$('win').hidden=false}
+function endRun(node){
+ finished=true;
+ const lost=node!==goal;
+ $('win').classList.toggle('lost',lost);
+ $('verdict').textContent=!lost?'Bille libérée !':node===0?'Retour par l’entrée !':'Sortie interdite !';
+ $('retry').hidden=!lost;
+ $('next').hidden=lost||level===levels.length-1;
+ $('win').hidden=false;
+ impact(2,lost?'loss':'exit');
+}
 
 let previousView,W=320,H=320,D=1;function resize(){previousView=null;const r=canvas.getBoundingClientRect();D=Math.min(2,window.devicePixelRatio||1);W=r.width;H=r.height;canvas.width=Math.round(W*D);canvas.height=Math.round(H*D);ctx.setTransform(D,0,0,D,0,0)}new ResizeObserver(resize).observe(canvas);resize();
 let view=I(),scale=1;
@@ -307,7 +339,8 @@ const R=.091,SIDES=20;
 const offset=(p,d,s)=>add(p,sc(d,s));
 const palettes=[...finishes,
  ['#813707','#dc7224','#ffa54d','#ffe7b0','#ffb055','#e18026','#a94e12','#ff9d47'],
- ['#155644','#30a87d','#6decb7','#dbfff2','#86f4c2','#38b88e','#1a7d61','#6debb7']
+ ['#155644','#30a87d','#6decb7','#dbfff2','#86f4c2','#38b88e','#1a7d61','#6debb7'],
+ ['#7d091a','#cc1233','#ff3c4e','#ffbdba','#ff4251','#dc1731','#9d0b28','#ff344e']
 ].map(colors=>colors?.map(hex=>parseInt(hex.slice(1),16)));
 // Soft studio lights reflected in the satin finish. Cache the response so
 // rotating a pipe only needs a lookup per visible metal pixel.
@@ -413,8 +446,9 @@ function buildPipes(){
        }
      }
      if(adj[i].length===1){
-       const normal=sc(d,-sign),tint=i===0?3:i===goal?4:-1;
+       const normal=sc(d,-sign),tint=i===0?3:i===goal?4:danger.has(i)?5:-1;
        if(tint>=0){
+         if(tint===5)join(end(.108,R*1.08,tint),end(.14,R*1.08,tint));
          join(end(0,R*1.17,tint),end(.09,R*1.17,tint));
          join(end(.09,R*1.17,tint,normal),end(.09,R,tint,normal));
          join(end(0,R*1.17,tint,normal),end(0,R*.77,tint,normal));
@@ -560,7 +594,7 @@ function draw(){
  if(!debug&&previousView===manual&&previousFinish===finish&&mesh?.track===N)return;
  previousView=debug?null:manual;
  previousFinish=finish;
- view=orient();scale=Math.max(1,Math.min(W,H-165))*.37;ctx.clearRect(0,0,W,H);
+ view=orient();scale=Math.max(1,Math.min(W,H-165))*(danger.size ? .34 : .37);ctx.clearRect(0,0,W,H);
  const gradient=ctx.createRadialGradient(W/2,H*.76,0,W/2,H*.76,W*.44);gradient.addColorStop(0,'#0005');gradient.addColorStop(1,'#0000');ctx.fillStyle=gradient;ctx.fillRect(0,0,W,H);
  if(!debug){
    drawPipes();
@@ -577,7 +611,7 @@ function draw(){
      return {a:path[0],b:path.at(-1),path};
    }).sort((a,b)=>(a.a[2]+a.b[2])-(b.a[2]+b.b[2]));
    ctx.lineCap='round';for(const {a,b,path} of segments){let depth=(a[2]+b[2])/2,wide=scale*(.18+.018*depth);ctx.beginPath();ctx.moveTo(a[0],a[1]);for(const p of path)ctx.lineTo(p[0],p[1]);ctx.lineJoin="round";ctx.lineWidth=wide+3;ctx.strokeStyle='#243b46';ctx.stroke();ctx.lineWidth=wide;ctx.strokeStyle='#6b9aa5';ctx.stroke();ctx.lineWidth=wide*.59;ctx.strokeStyle='#20343f';ctx.stroke()}
-   N.forEach((p,i)=>{if(trims[i])return;let a=proj(p);ctx.beginPath();ctx.arc(a[0],a[1],i===0||i===goal?scale*.11:scale*.050,0,Math.PI*2);ctx.fillStyle=i===0?'#ffbb70':i===goal?'#86e2bd':'#6b9aa5';ctx.fill()});
+   N.forEach((p,i)=>{if(trims[i])return;let a=proj(p);ctx.beginPath();ctx.arc(a[0],a[1],i===0||i===goal||danger.has(i)?scale*.11:scale*.050,0,Math.PI*2);ctx.fillStyle=i===0?'#ffbb70':i===goal?'#86e2bd':danger.has(i)?'#ff4054':'#6b9aa5';ctx.fill()});
    let p=proj(position()),r=scale*.065*5/(5-p[2]),g=ctx.createRadialGradient(p[0]-r*.3,p[1]-r*.4,0,p[0],p[1],r);g.addColorStop(0,'#fff');g.addColorStop(.7,'#b3c5d3');g.addColorStop(1,'#596a7b');ctx.beginPath();ctx.arc(p[0],p[1],r,0,Math.PI*2);ctx.fillStyle=g;ctx.fill();ctx.strokeStyle='#fff9';ctx.lineWidth=1;ctx.stroke();ctx.lineCap='butt';
  }
 }
@@ -631,7 +665,7 @@ canvas.addEventListener('pointerdown',e=>{
 });
 canvas.addEventListener('pointermove',e=>{
  const drag=contacts.get(e.pointerId);
- if(!drag||won)return;
+ if(!drag||finished)return;
  const dx=e.clientX-drag.x,dy=e.clientY-drag.y,delta=Math.hypot(dx,dy);
  if(contacts.size===2){
    drag.x=e.clientX;
@@ -653,7 +687,7 @@ function release(e){
  if(!drag)return;
  contacts.delete(e.pointerId);
  pairAngle=null;
- if(e.type!=='pointerup'||drag.moved||!won)return;
+ if(e.type!=='pointerup'||drag.moved||!finished)return;
  const time=performance.now(),x=e.clientX,y=e.clientY;
  if(lastTap&&time-lastTap.time<420&&Math.hypot(x-lastTap.x,y-lastTap.y)<55)reset();
  else lastTap={time,x,y};
@@ -667,7 +701,14 @@ function updateControls(){
 $('restart').addEventListener('click',()=>{reset();unlock()});
 $('test-toggle').addEventListener('click',()=>{debug=!debug;updateControls()});
 updateControls();
-$('track').onchange=e=>{loadTrack(e.target.selectedIndex);reset();unlock()};
+function selectTrack(i){
+ $('track').selectedIndex=i;
+ loadTrack(i);
+ reset();
+ unlock();
+}
+$('track').onchange=e=>selectTrack(e.target.selectedIndex);
+$('next').onclick=()=>{if(finished&&ball.node===goal&&level+1<levels.length)selectTrack(level+1)};
 $('finish').onchange=e=>{finish=e.target.selectedIndex;document.body.classList.toggle('diamond',!!surfaces[finish].grain)};
 let last=performance.now();
 function frame(t){
@@ -681,7 +722,7 @@ function frame(t){
    const v=speed(),turn=ball.turn;
    const pressure=turn?Math.sin(2*ball.s/turn.r)*Math.min(1,v*v/(turn.r*12)):0;
    rollFilter.frequency.setTargetAtTime(850+900*pressure*materials[finish].pitch,now,.018);
-   noiseGain.gain.setTargetAtTime(hasSound&&started&&!won?duck*rollingGain(v)*(1+.23*pressure):0,now,.008);
+   noiseGain.gain.setTargetAtTime(hasSound&&started&&!finished?duck*rollingGain(v)*(1+.23*pressure):0,now,.008);
    if(pan)pan.pan.setTargetAtTime(clamp(world(position())[0]*.75,-1,1),now,.06);
  }
  draw();
