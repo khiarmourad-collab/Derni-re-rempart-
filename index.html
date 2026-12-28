@@ -28,7 +28,7 @@ canvas:active{cursor:grabbing}
 .win.lost strong{color:#ff9797}.win.lost span{color:#e2ebff}
 </style></head>
 <body class="diamond"><main>
-<div class="lab"><select id="track" aria-label="Circuit"><option>1 · Initiation</option><option>2 · Bifurcation</option><option>3 · Original</option><option>4 · Vertige</option><option>5 · Rosace</option><option>6 · Spirale</option><option selected>7 · Retour</option><option>8 · Écueil</option><option>9 · Abîme</option></select><select id="finish" aria-label="Finition"><option>Acier satiné</option><option>Cuivre poli</option><option>Céramique</option><option selected>Diamant blanc</option></select></div><canvas id="cube" aria-label="Circuit de tuyaux opaques. Faites glisser un doigt pour le faire pivoter." role="img"></canvas>
+<div class="lab"><select id="track" aria-label="Circuit"><option>1 · Initiation</option><option>2 · Bifurcation</option><option>3 · Original</option><option>4 · Vertige</option><option>5 · Rosace</option><option>6 · Spirale</option><option>7 · Retour</option><option>8 · Écueil</option><option>9 · Abîme</option><option selected>10 · Seuil</option><option>11 · Faille</option><option>12 · Fracture</option></select><select id="finish" aria-label="Finition"><option>Acier satiné</option><option>Cuivre poli</option><option>Céramique</option><option selected>Diamant blanc</option></select></div><canvas id="cube" aria-label="Circuit de tuyaux opaques. Faites glisser un doigt pour le faire pivoter." role="img"></canvas>
 <div id="rule"></div><div class="win" id="win" hidden aria-live="polite"><strong id="verdict">Bille libérée !</strong><span id="retry" hidden>↻ pour recommencer</span><button id="next" hidden>Niveau suivant</button></div>
 <nav class="dock" aria-label="Commandes de jeu">
 <button id="restart" title="Recommencer" aria-label="Recommencer"><span class="reset-icon" aria-hidden="true">↻</span></button>
@@ -56,6 +56,50 @@ function advanced(path,branches){
  }
  return [nodes.map(p=>sc(p,.34)),path.length-1,extra,.23,danger];
 }
+// Each floor lists the successive (x,z) waypoints. A red bridge connects
+// two real junctions. Its clear ends give the player space to turn back.
+function galleries(floors,spacing,span,vertical=false){
+ const path=[],branches=[],bridges=[];
+ const point=(x,y,z)=>vertical?[x,z,-y]:[x,y,z];
+ floors.forEach(([route,spurs,bridge],row)=>{
+   const y=(row-(floors.length-1)/2)*spacing,base=path.length;
+   for(const [x,z] of route)path.push(point(x*span,y,z*span));
+   for(const [at,x,z,red] of spurs)branches.push([base+at,point(x*span,y,z*span),red]);
+   if(bridge)bridges.push(bridge.map(index=>base+index));
+ });
+ const axis=vertical?[0,0,-1]:[0,1,0];
+ path.unshift(sub(path[0],axis));
+ path.push(add(path.at(-1),axis));
+ const result=advanced(path,branches.map(([i,...rest])=>[i+1,...rest]));
+ const links=bridges.map(([a,b])=>[a+1,b+1]);
+ result[2].push(...links);
+ result[5]=links;
+ return result;
+}
+const threshold=galleries([
+ [[[-1,-2],[2,-2],[2,0],[2,2],[-2,2],[-2,0],[-2,-2]],[[1,3,-2],[4,-3,2]],[2,5]],
+ [[[-2,-2],[2,-2],[2,2],[-2,2],[-2,0]],[[1,2,-3],[2,3,2],[4,-2,-1,true]]],
+ [[[-2,0],[0,-2],[2,0],[0,2]],[[1,.8,-2.8],[2,2.8,.8]]],
+ [[[0,2],[-2,2],[-2,-2],[2,-2],[2,2],[1,2]],[[1,-3,2],[2,-3,-2],[3,2,-3]]],
+ [[[1,2],[-2,2],[-2,-2],[2,-2],[2,1]],[[1,-2,3],[2,-2,-3],[3,3,-2]]]
+],1.02,.93);
+const fault=galleries([
+ [[[0,-2],[2,0],[0,2],[-2,0]],[[0,-.8,-2.8],[2,.8,2.8]]],
+ [[[-2,0],[-2,-2],[0,-2],[2,-2],[2,2],[0,2],[-2,2]],[[1,-3,-2],[4,3,2]],[2,5]],
+ [[[-2,2],[-2,-2],[2,-2],[2,2],[0,2],[0,0]],[[1,-2,-3],[2,3,-2,true],[4,-1,2]]],
+ [[[0,0],[0,-2],[-2,-2],[-2,2],[2,2],[2,-2]],[[1,1,-2],[3,-3,2],[4,2,3]]],
+ [[[2,-2],[2,0],[2,2],[-2,2],[-2,0],[-2,-2],[0,-2]],[[2,2,3],[5,-3,-2]],[1,4]],
+ [[[0,-2],[-2,0],[0,2],[2,0]],[[1,-2.8,.8],[2,-.8,2.8,true]]]
+],.91,1,true);
+const rift=galleries([
+ [[[0,-2],[-2,-2],[-2,1],[-2,2],[2,2],[2,1],[2,-2],[1,-2]],[[1,-3,-2],[6,2,-3]],[2,5]],
+ [[[1,-2],[-2,-2],[-2,2],[2,2],[2,0],[0,0]],[[0,2,-2],[2,-3,2,true],[4,2,-1]]],
+ [[[0,0],[0,-2],[2,-2],[2,2],[-2,2],[-2,-2]],[[1,-1,-2],[3,3,2],[4,-2,3]]],
+ [[[-2,-2],[0,-2],[2,-2],[2,2],[0,2],[-2,2],[-2,0]],[[2,3,-2],[5,-3,2]],[1,4]],
+ [[[-2,0],[0,2],[2,0],[0,-2]],[[1,.8,2.8],[2,2.8,.8,true]]],
+ [[[0,-2],[2,-2],[2,0],[2,2],[-2,2],[-2,0],[-2,-2],[-1,-2]],[[1,2,-3],[4,-3,2]],[2,5]],
+ [[[-1,-2],[2,-2],[2,2],[-2,2],[-2,-1],[0,-1],[0,1]],[[1,3,-2],[3,-2,3],[5,1,-1]]]
+],.84,.92);
 const levels=[
 [[[0,-1,0],[0,-.52,0],[.57,-.52,0],[.57,.14,0],[-.44,.14,0],[-.44,.93,0]],5,[]],
 [[[0,-1,0],[0,-.55,0],[.52,-.55,0],[.52,-.55,.52],[.52,.25,.52],[-.42,.25,.52],[-.42,.25,-.44],[-.42,.94,-.44],[-.6,-.55,0],[-.6,-.55,-.5],[.52,.25,-.32]],7,[[1,8],[8,9],[4,10]]],
@@ -89,13 +133,15 @@ advanced([[0, -3, 1], [0, -2, 1], [2, -2, 1], [2, 0, 1], [2, 2, 1], [0, 2, 1], [
 advanced([[0, -3, -2], [0, -2, -2], [2, -2, 0], [0, -2, 2], [-2, -2, 0], [-2, -1, 0], [-2, -1, -2], [0, -1, -2], [2, -1, -2], [2, -1, 0], [2, -1, 2], [0, -1, 2], [-2, -1, 2], [-2, 1, 2], [-2, 1, 0], [-2, 1, -2], [0, 1, -2], [2, 1, -2], [2, 1, 0], [2, 1, 2], [0, 1, 2], [0, 2, 2], [-2, 2, 0], [0, 2, -2], [2, 2, 0], [2, 3, 0]],
  [[1, [-0.8, -2, -2.8]], [2, [2.8, -2, -0.8]], [3, [0.8, -2, 2.8]], [5, [-2, -1, 1], true], [7, [0, -1, -1]], [9, [1, -1, 0]], [11, [0, -1, 1]], [14, [-1, 1, 0]], [16, [0, 1, -1]], [18, [1, 1, 0]], [20, [-1, 1, 2]], [22, [-2.8, 2, 0.8]], [24, [2.8, 2, 0.8]]]),
 advanced([[-2, -3, 0], [-2, -2, 0], [-2, -2, 2], [0, -2, 2], [2, -2, 2], [2, -2, 0], [2, -2, -2], [0, -2, -2], [0, -1, -2], [-2, -1, 0], [0, -1, 2], [2, -1, 0], [2, 0, 0], [2, 0, 2], [0, 0, 2], [-2, 0, 2], [-2, 0, 0], [-2, 0, -2], [-2, 1, -2], [0, 1, -2], [2, 1, -2], [2, 1, 0], [2, 1, 2], [-2, 1, 2], [-2, 1, 1], [-2, 1, 0], [-2, 2, 0], [0, 2, -2], [2, 2, 0], [0, 2, 2], [0, 3, 2]],
- [[1, [-2, -2, -1]], [3, [0, -2, 1]], [5, [1, -2, 0]], [6, [2, -2, -3]], [7, [-1, -2, -2], true], [9, [-2.8, -1, 0.8]], [10, [0.8, -1, 2.8]], [11, [2.8, -1, -0.8]], [14, [0, 0, 1]], [16, [-1, 0, 0]], [19, [0, 1, -1]], [21, [1, 1, 0]], [24, [-3, 1, 1]], [25, [-2, 1, -1], true], [27, [0.8, 2, -2.8]], [28, [2.8, 2, 0.8]]])
+ [[1, [-2, -2, -1]], [3, [0, -2, 1]], [5, [1, -2, 0]], [6, [2, -2, -3]], [7, [-1, -2, -2], true], [9, [-2.8, -1, 0.8]], [10, [0.8, -1, 2.8]], [11, [2.8, -1, -0.8]], [14, [0, 0, 1]], [16, [-1, 0, 0]], [19, [0, 1, -1]], [21, [1, 1, 0]], [24, [-3, 1, 1]], [25, [-2, 1, -1], true], [27, [0.8, 2, -2.8]], [28, [2.8, 2, 0.8]]]),
+threshold,fault,rift
 ];
-let danger,level,N,E,adj,trims,goal,finish=3;
+let bridges,danger,level,N,E,adj,trims,goal,finish=3;
 function loadTrack(i){
  level=i;
+ bridges=levels[i][5]||[];
  danger=levels[i][4]??new Set();
- $('rule').textContent=['','Retour par l’entrée orange interdit','Évite l’entrée orange et la sortie rouge','Évite l’entrée orange et les deux sorties rouges'][danger.size];
+ $('rule').textContent=bridges.length?'Évite l’entrée orange et les zones rouges':['','Retour par l’entrée orange interdit','Évite l’entrée orange et la sortie rouge','Évite l’entrée orange et les deux sorties rouges'][danger.size];
  const bendRadius=levels[i][3];
  N=levels[i][0];goal=levels[i][1];E=Array.from({length:goal},(_,j)=>[j,j+1]).concat(levels[i][2]);
  adj=N.map(()=>[]);E.forEach(([a,b])=>{adj[a].push(b);adj[b].push(a)});
@@ -112,8 +158,9 @@ const finishes=[
  ['#737d88','#b1bcc4','#d9dee0','#fffef9','#f1f0eb','#e5e4dd','#bfc4c6','#919ca4']
 ];
 function initialOrientation(){
- const [pitch,yaw]=[[ -.29,-.45],[-.29,-.45],[-.29,-.45],[-.48,.59],[-.38,.72],[-.38,.72],[-.32,.56],[-.25,-.2],[-.55,1.0]][level];
- return mm(rot(0,pitch),rot(1,yaw));
+ const [pitch,yaw]=[[ -.29,-.45],[-.29,-.45],[-.29,-.45],[-.48,.59],[-.38,.72],[-.38,.72],[-.32,.56],[-.25,-.2],[-.55,1.0],[-.55,-.30],[1.18,-.72],[-.32,-.30]][level];
+ const tilt=rot(0,pitch),spin=rot(1,yaw);
+ return levels[level]===fault?mm(spin,tilt):mm(tilt,spin);
 }
 let manual=initialOrientation(),debug=new URLSearchParams(location.search).has('test'),started=false,finished=false,hasSound=true,accumulator=0;
 let ball=initialBall(), audioCtx=null,noiseGain=null,rollFilter=null,pan=null,lastHit=null;
@@ -159,7 +206,14 @@ function choose(node,g,incoming=null,v=0){
  }
  return best;
 }
-function depart(a,b,v){ball={a,b,s:0,v,node:null}}
+// Shared limits for rendering and continuous collision detection.
+const RED_START=.33,RED_END=1-RED_START;
+function redLink(a,b){
+ return bridges.some(([i,j])=>(a===i&&b===j)||(a===j&&b===i));
+}
+function depart(a,b,v){
+ ball={a,b,s:0,v,node:null,red:redLink(a,b)};
+}
 function arrive(node,from,v,g){
  ball={node,a:node,b:node,s:0,v:0};
  if(node===goal||danger.has(node)){endRun(node);return}
@@ -191,7 +245,18 @@ function move(dt,g){
  const before=ball.v;
  const free=before+(acceleration-DRAG*before)*dt;
  ball.v=Math.sign(free)*Math.max(0,Math.abs(free)-RESISTANCE*dt);
+ const previous=ball.s;
  ball.s+=(before+ball.v)*.5*dt;
+ if(ball.red){
+   const length=norm(sub(N[ball.b],N[ball.a]));
+   const lo=length*RED_START,hi=length*RED_END;
+   if(Math.min(previous,ball.s)<=hi&&Math.max(previous,ball.s)>=lo){
+     ball.s=clamp(previous,lo,hi);
+     ball.v=0;
+     endRun(null);
+     return;
+   }
+ }
  if(turn){
    const length=turn.r*Math.PI/2;
    if(ball.s<0||ball.s>=length){
@@ -323,7 +388,7 @@ function endRun(node){
  finished=true;
  const lost=node!==goal;
  $('win').classList.toggle('lost',lost);
- $('verdict').textContent=!lost?'Bille libérée !':node===0?'Retour par l’entrée !':'Sortie interdite !';
+ $('verdict').textContent=!lost?'Bille libérée !':node===null?'Passage interdit !':node===0?'Retour par l’entrée !':'Sortie interdite !';
  $('retry').hidden=!lost;
  $('next').hidden=lost||level===levels.length-1;
  $('win').hidden=false;
@@ -433,6 +498,16 @@ function buildPipes(){
    const d=direction(a,b),length=norm(sub(N[b],N[a]));
    const u=unit(cross(d,Math.abs(d[1])>.85?[1,0,0]:[0,1,0])),v=cross(d,u);
    const at=(s,r=R,m=-1,n=null,l=1)=>ring(offset(N[a],d,s),u,v,r,m,n,l);
+   if(redLink(a,b)){
+     const start=length*RED_START,end=length*RED_END;
+     join(at(0),at(start));
+     join(at(start,R,5),at(end,R,5));
+     for(const pos of [start,end-.019]){
+       join(at(pos,R*1.065,5,null,.72),at(pos+.019,R*1.065,5,null,1.12));
+     }
+     join(at(end),at(length));
+     continue;
+   }
    join(at(trims[a]),at(length-trims[b]));
    for(const i of [a,b]){
      const sign=i===a?1:-1,start=i===a?0:length;
@@ -511,7 +586,7 @@ function drawPipes(){
  const surface=surfaces[finish];
  if(mesh?.track!==N||mesh.surface!==surface)mesh=buildPipes();
  const ratio=canvas.width/W;
- const side=Math.ceil(scale*2.85*ratio);
+ const side=Math.ceil(scale*(bridges.length?3.22:2.85)*ratio);
  if(pixels?.width!==side){
    layer.width=layer.height=side;
    pixels=layerCtx.createImageData(side,side);
@@ -594,7 +669,7 @@ function draw(){
  if(!debug&&previousView===manual&&previousFinish===finish&&mesh?.track===N)return;
  previousView=debug?null:manual;
  previousFinish=finish;
- view=orient();scale=Math.max(1,Math.min(W,H-165))*(danger.size ? .34 : .37);ctx.clearRect(0,0,W,H);
+ view=orient();scale=Math.max(1,Math.min(W,H-165))*(bridges.length ? .30 : danger.size ? .34 : .37);ctx.clearRect(0,0,W,H);
  const gradient=ctx.createRadialGradient(W/2,H*.76,0,W/2,H*.76,W*.44);gradient.addColorStop(0,'#0005');gradient.addColorStop(1,'#0000');ctx.fillStyle=gradient;ctx.fillRect(0,0,W,H);
  if(!debug){
    drawPipes();
@@ -611,6 +686,12 @@ function draw(){
      return {a:path[0],b:path.at(-1),path};
    }).sort((a,b)=>(a.a[2]+a.b[2])-(b.a[2]+b.b[2]));
    ctx.lineCap='round';for(const {a,b,path} of segments){let depth=(a[2]+b[2])/2,wide=scale*(.18+.018*depth);ctx.beginPath();ctx.moveTo(a[0],a[1]);for(const p of path)ctx.lineTo(p[0],p[1]);ctx.lineJoin="round";ctx.lineWidth=wide+3;ctx.strokeStyle='#243b46';ctx.stroke();ctx.lineWidth=wide;ctx.strokeStyle='#6b9aa5';ctx.stroke();ctx.lineWidth=wide*.59;ctx.strokeStyle='#20343f';ctx.stroke()}
+   for(const [a,b] of bridges){
+     const delta=sub(N[b],N[a]);
+     const p=proj(offset(N[a],delta,RED_START)),q=proj(offset(N[a],delta,RED_END));
+     ctx.lineCap='butt';ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);
+     ctx.strokeStyle='#ff2848';ctx.lineWidth=scale*.16;ctx.stroke();
+   }
    N.forEach((p,i)=>{if(trims[i])return;let a=proj(p);ctx.beginPath();ctx.arc(a[0],a[1],i===0||i===goal||danger.has(i)?scale*.11:scale*.050,0,Math.PI*2);ctx.fillStyle=i===0?'#ffbb70':i===goal?'#86e2bd':danger.has(i)?'#ff4054':'#6b9aa5';ctx.fill()});
    let p=proj(position()),r=scale*.065*5/(5-p[2]),g=ctx.createRadialGradient(p[0]-r*.3,p[1]-r*.4,0,p[0],p[1],r);g.addColorStop(0,'#fff');g.addColorStop(.7,'#b3c5d3');g.addColorStop(1,'#596a7b');ctx.beginPath();ctx.arc(p[0],p[1],r,0,Math.PI*2);ctx.fillStyle=g;ctx.fill();ctx.strokeStyle='#fff9';ctx.lineWidth=1;ctx.stroke();ctx.lineCap='butt';
  }
